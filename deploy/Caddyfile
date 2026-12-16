@@ -1,0 +1,3 @@
+{$DOMAIN} {
+	reverse_proxy appy:8080
+}

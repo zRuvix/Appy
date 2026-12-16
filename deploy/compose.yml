@@ -1,0 +1,37 @@
+name: appy
+
+services:
+  appy:
+    build: ./app
+    image: appy
+    restart: unless-stopped
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
+    volumes:
+      # Every photo and everything known about it. Back up this folder.
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    # Lets it use the data folder whoever owns it on the server.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+
+  # Gets and renews the HTTPS certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [appy]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in the .env file}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

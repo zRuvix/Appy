@@ -1,0 +1,23 @@
+# For running without Docker. See HOSTING.md.
+[Unit]
+Description=Appy photo library
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/opt/appy/.env
+Environment=APPY_WEB=/opt/appy/app/web
+Environment=APPY_DATA=/var/lib/appy
+Environment=APPY_ADDRESS=127.0.0.1:8080
+# On an ARM server, use appy-arm64 here.
+ExecStart=/opt/appy/app/bin/appy-amd64
+Restart=on-failure
+DynamicUser=yes
+StateDirectory=appy
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,32 @@
+[package]
+name = "appy"
+version = "0.1.0"
+edition = "2024"
+description = "Private photo library that keeps everything on your own server."
+publish = false
+
+# Only pure Rust crates, so it builds for Linux from any computer.
+[dependencies]
+axum = "0.8"
+base64 = "0.23"
+dotenvy = "0.15"
+fs4 = "1.1"
+futures-util = "0.3"
+hmac = "0.13"
+percent-encoding = "2.3"
+scrypt = { version = "0.12", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+subtle = "2.6"
+tar = { version = "0.4", default-features = false }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "signal", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["fs", "compression-gzip", "set-header"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #fbf7ee;
+  --foreground: #15130f;
+  --raised: #f1ebdd;
+  --muted: #686151;
+  --danger: #b3261e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f5f0e4;
+  --raised: #1b1a17;
+  --muted: #a39c8c;
+  --danger: #ff8a7d;
+}
+
+:root {
+  /* The accent colour. Dark text has to be readable on all of them. */
+  --film: #ffc21a;
+  --rail: 240px;
+  /* The sidebar, the page and the photos all move with this one curve. */
+  --glide: 440ms cubic-bezier(0.3, 0.95, 0.25, 1);
+}
+
+[data-sidebar="collapsed"] {
+  --rail: 78px;
+}
+
+[data-accent="coral"] {
+  --film: #ff9276;
+}
+[data-accent="leaf"] {
+  --film: #86d67c;
+}
+[data-accent="sky"] {
+  --film: #74c5ff;
+}
+[data-accent="lilac"] {
+  --film: #c9adff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-raised: var(--raised);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --color-film: var(--film);
+  --color-ink: #15130f;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --radius-tile: 8px;
+  --radius-control: 10px;
+  --radius-panel: 16px;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  button,
+  a,
+  select {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+.sidebar {
+  width: var(--rail);
+  transition: width var(--glide);
+}
+
+/* The page takes its final width at once and slides into place, so the photos
+   are laid out once and not on every frame. */
+@media (width >= 48rem) {
+  .beside-sidebar {
+    width: calc(100% - var(--rail));
+    margin-left: var(--rail);
+    transition: margin-left var(--glide);
+  }
+}
+
+/* Labels leave quickly from the bottom up, and come back one after another. */
+.rail-label {
+  white-space: nowrap;
+  transition:
+    opacity 220ms ease-out calc(90ms + var(--order, 0) * 28ms),
+    translate 420ms cubic-bezier(0.2, 1.4, 0.4, 1)
+      calc(70ms + var(--order, 0) * 28ms);
+}
+
+[data-sidebar="collapsed"] .rail-label {
+  opacity: 0;
+  translate: -14px 0;
+  pointer-events: none;
+  transition:
+    opacity 110ms ease-in,
+    translate 160ms ease-in;
+}
+
+/* The name of an icon, shown beside the narrow sidebar. */
+.rail-tip {
+  display: none;
+}
+
+[data-sidebar="collapsed"] .rail-tip {
+  display: block;
+  opacity: 0;
+  translate: -8px 0;
+  scale: 0.94;
+  transition:
+    opacity 120ms ease-out,
+    translate 260ms cubic-bezier(0.2, 1.5, 0.4, 1),
+    scale 260ms cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+[data-sidebar="collapsed"] .rail-row:is(:hover, :focus-visible) .rail-tip {
+  opacity: 1;
+  translate: 0;
+  scale: 1;
+}
+
+/* Menu entries follow the page as it swings aside, the lower ones later. */
+.menu-item {
+  opacity: var(--menu, 0);
+  translate: calc((var(--menu, 0) - 1) * (36px + var(--order, 0) * 14px)) 0;
+}
+
+.glide {
+  transition:
+    translate var(--glide),
+    width var(--glide),
+    height var(--glide);
+}
+
+/* A thumbnail comes up like a print in developer: pale, then full tone. */
+.develop {
+  opacity: 0;
+  filter: sepia(0.7) contrast(0.5) brightness(1.5) blur(6px);
+  transition:
+    opacity 250ms ease-out,
+    scale 200ms ease-out,
+    filter 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.develop[data-ready="true"] {
+  opacity: 1;
+  filter: none;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* Theme change: the new theme comes down like a focal-plane shutter. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: shutter 480ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+@keyframes shutter {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .develop {
+    filter: none;
+    transition: none;
+  }
+  .glide,
+  .sidebar,
+  .beside-sidebar,
+  .rail-label,
+  .rail-tip {
+    transition: none !important;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Chosen on the Settings page. Same as the system's own setting above. */
+[data-motion="less"] *,
+[data-motion="less"]::view-transition-new(root) {
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  animation-duration: 1ms !important;
+}
