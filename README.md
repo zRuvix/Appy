@@ -33,6 +33,9 @@ as plain files in one folder you can back up.
 - **Trash** that empties itself after 30 days.
 - **One password** for the whole library. Devices stay unlocked for as long as
   you choose, and repeated wrong guesses are slowed down.
+- **Hidden**: photos kept out of the library behind a PIN, enforced by the
+  server.
+- **Search** by words, or filter by people, dates, camera and location.
 - **Devices** in Settings: every unlocked phone, tablet, computer and app,
   each of which can be locked on its own.
 - **Backup** of everything as one file, from the Settings page.
@@ -129,6 +132,7 @@ the server. The app is in `app`, `components` and `lib`. The server is in
 | ---- | --- |
 | `main.rs` | Reads the settings and starts everything. |
 | `session.rs` | The lock. Unlocking starts a session, and a signed token for it opens the device for up to 90 days: as a cookie in browsers, or as `Authorization: Bearer` from an app that sends `X-Appy-Client`. After ten wrong passwords, an address waits ten minutes. |
+| `hidden.rs` | Hidden: the PIN, and which sessions have it open. Hidden photos stay out of the library, faces and backups until then. |
 | `device.rs` | Tells from the request headers whether a session is a phone, tablet, computer or Appy's own app. |
 | `api.rs` | The routes, and checks on what they are sent. Routes in `private` need an unlocked device. |
 | `files.rs` | Receives uploads and sends photos and videos. |

@@ -5,11 +5,19 @@ import { Search } from "reicon-react";
 import { Gallery } from "@/components/gallery";
 import { Memories } from "@/components/memories";
 import { EmptyState, PageHeader } from "@/components/page-parts";
+import { FiltersButton, FiltersPanel } from "@/components/search-filters";
 import { Segments } from "@/components/segments";
 import { TileSizeControl } from "@/components/tile-size-control";
-import { useNamesByPhoto } from "@/lib/faces-store";
+import { useNamesByPhoto, usePeople } from "@/lib/faces-store";
 import { formatMonth } from "@/lib/format";
 import { library } from "@/lib/library-store";
+import {
+  camerasIn,
+  countFilters,
+  NO_FILTERS,
+  passes,
+  type Filters,
+} from "@/lib/search";
 import { useStore } from "@/lib/store";
 import type { Photo } from "@/lib/types";
 
@@ -41,7 +49,26 @@ export default function PhotosPage() {
   const names = useNamesByPhoto();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind>("all");
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filtering, setFiltering] = useState(false);
   const query = useDeferredValue(search.trim().toLowerCase());
+  const everyone = usePeople();
+  const people = useMemo(
+    () => everyone.filter(({ person }) => !person.hidden),
+    [everyone],
+  );
+  const cameras = useMemo(() => camerasIn(photos), [photos]);
+  const photosOf = useMemo(
+    () =>
+      new Map(
+        people.map(({ person, photos }) => [
+          person.id,
+          new Set(photos.map((photo) => photo.id)),
+        ]),
+      ),
+    [people],
+  );
+  const filtered = countFilters(filters) > 0;
 
   const shown = useMemo(() => {
     const words = query.split(/\s+/).filter(Boolean);
@@ -49,16 +76,24 @@ export default function PhotosPage() {
       (photo) =>
         !photo.trashedAt &&
         (kind === "all" || photo.kind === kind) &&
-        (words.length === 0 || matches(photo, names.get(photo.id) ?? "", words)),
+        (!filtered || passes(photo, filters, photosOf)) &&
+        (words.length === 0 ||
+          matches(photo, names.get(photo.id) ?? "", words)),
     );
-  }, [photos, query, kind, names]);
+  }, [photos, query, kind, names, filters, filtered, photosOf]);
   const hasPhotos = photos.some((photo) => !photo.trashedAt);
+  const searching = Boolean(query) || filtered;
 
   return (
     <>
       <PageHeader title="Photos">
         <label className="flex h-11 w-full items-center gap-2 rounded-control bg-raised px-3 focus-within:outline-2 sm:w-72">
-          <Search size={20} weight="Filled" aria-hidden className="text-muted" />
+          <Search
+            size={20}
+            weight="Filled"
+            aria-hidden
+            className="text-muted"
+          />
           <span className="sr-only">Search photos</span>
           <input
             type="search"
@@ -70,26 +105,51 @@ export default function PhotosPage() {
         </label>
       </PageHeader>
       {hasPhotos && (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <Segments
-            label="Show"
-            options={KINDS}
-            value={kind}
-            onChange={setKind}
+        <>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Segments
+                label="Show"
+                options={KINDS}
+                value={kind}
+                onChange={setKind}
+              />
+              <FiltersButton
+                filters={filters}
+                open={filtering}
+                onToggle={() => setFiltering((open) => !open)}
+              />
+            </div>
+            <TileSizeControl />
+          </div>
+          <FiltersPanel
+            open={filtering}
+            filters={filters}
+            onChange={setFilters}
+            people={people}
+            cameras={cameras}
           />
-          <TileSizeControl />
-        </div>
+          {searching && (
+            <p className="mt-3 text-muted" aria-live="polite">
+              {shown.length === 1 ? "1 item" : `${shown.length} items`}
+            </p>
+          )}
+        </>
       )}
-      {settings.showMemories && !query && kind === "all" && (
+      {settings.showMemories && !searching && kind === "all" && (
         <Memories photos={photos} />
       )}
       <Gallery
         photos={shown}
         empty={
-          query ? (
+          searching ? (
             <EmptyState
               title="Nothing found"
-              text="Try a month like “May 2024”, a person, a caption, a file name, or a camera."
+              text={
+                filtered
+                  ? "Nothing matches these filters. Clear some of them to see more."
+                  : "Try a month like “May 2024”, a person, a caption, a file name, or a camera."
+              }
             />
           ) : hasPhotos ? (
             <EmptyState

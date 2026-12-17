@@ -39,6 +39,13 @@ pub struct Photo {
     pub nudity_doubt: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blur: Option<bool>,
+    /// Kept out of the library, and only shown after the Hidden PIN.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -78,6 +85,7 @@ pub struct PhotoChange {
     pub blur: Option<bool>,
     pub add_album: Option<Uuid>,
     pub remove_album: Option<Uuid>,
+    pub hidden: Option<bool>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -143,6 +151,13 @@ impl Settings {
             && (2..=60).contains(&settings.slide_seconds);
         valid.then_some(settings)
     }
+}
+
+/// The Hidden PIN, as a salted scrypt hash.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct HiddenPin {
+    pub salt: String,
+    pub hash: String,
 }
 
 /// A device that was unlocked with the password. Its token names it, so

@@ -4,9 +4,12 @@ use crate::{
     App,
     api::with_store,
     error::{AppError, Result},
+    hidden,
     model::Variant,
+    session::Current,
 };
 use axum::{
+    Extension,
     body::{Body, BodyDataStream},
     extract::{Path, Query, Request, State},
     http::{HeaderValue, StatusCode, header},
@@ -88,8 +91,13 @@ pub async fn send(
     State(app): State<Arc<App>>,
     Path((id, variant)): Path<(Uuid, Variant)>,
     Query(options): Query<SendOptions>,
+    Extension(Current(session)): Extension<Current>,
     request: Request,
 ) -> Result<Response> {
+    let is_hidden = app.store.is_hidden(id);
+    if is_hidden {
+        hidden::require_open(&app, session)?;
+    }
     let (path, mime) = with_store(&app, move |store| {
         store
             .file(id, variant)
@@ -106,9 +114,14 @@ pub async fn send(
     let mime = HeaderValue::from_str(&mime).map_err(|_| AppError::invalid())?;
     headers.insert(header::CONTENT_TYPE, mime);
     // A file never changes after it was uploaded.
+    // Hidden photos are not kept, so they are gone once Hidden closes.
     headers.insert(
         header::CACHE_CONTROL,
-        HeaderValue::from_static("private, max-age=31536000, immutable"),
+        HeaderValue::from_static(if is_hidden {
+            "no-store"
+        } else {
+            "private, max-age=31536000, immutable"
+        }),
     );
     // An uploaded SVG can hold scripts. This keeps them from running.
     headers.insert(

@@ -39,6 +39,8 @@ export type Photo = {
   nudityDoubt?: boolean;
   /** Set when the owner chose to blur it, or not to, themselves. */
   blur?: boolean;
+  /** In Hidden, behind its PIN. The library never holds these. */
+  hidden?: boolean;
 };
 
 export type Album = { id: string; name: string; createdAt: string };
@@ -122,6 +124,8 @@ export type PhotoChange = {
   blur?: boolean;
   addAlbum?: string;
   removeAlbum?: string;
+  /** Moves into Hidden, or back out of it. */
+  hidden?: boolean;
 };
 
 export type FileVariant = "original" | "preview" | "thumb";

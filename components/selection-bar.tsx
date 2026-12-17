@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import {
   Album as AlbumIcon,
   Download,
+  Eye,
+  EyeSlash,
   GalleryRemove,
   Heart,
   Trash,
@@ -13,6 +15,7 @@ import {
   X,
 } from "reicon-react";
 import { downloadPhotos } from "@/lib/download";
+import { deleteHidden, hidePhotos, unhidePhotos } from "@/lib/hidden";
 import { changePhotos, deletePhotos, trashPhotos } from "@/lib/library-store";
 import { showToast } from "@/lib/toasts";
 import type { Photo } from "@/lib/types";
@@ -90,7 +93,28 @@ export function SelectionBar({
           {ids.length}
         </motion.span>
 
-        {mode === "trash" ? (
+        {mode === "hidden" ? (
+          <>
+            <BarButton
+              label="Show in Photos again"
+              onClick={() => run(() => void unhidePhotos(ids))}
+            >
+              <Eye {...icon} />
+            </BarButton>
+            <BarButton
+              label="Download"
+              onClick={() => run(() => void downloadPhotos(selected))}
+            >
+              <Download {...icon} />
+            </BarButton>
+            <BarButton
+              label="Delete forever"
+              onClick={() => setDialog("delete")}
+            >
+              <Trash {...icon} />
+            </BarButton>
+          </>
+        ) : mode === "trash" ? (
           <>
             <BarButton
               label="Restore"
@@ -149,6 +173,12 @@ export function SelectionBar({
               <Download {...icon} />
             </BarButton>
             <BarButton
+              label="Move to Hidden"
+              onClick={() => run(() => void hidePhotos(ids))}
+            >
+              <EyeSlash {...icon} />
+            </BarButton>
+            <BarButton
               label="Move to trash"
               onClick={() => run(() => void trashPhotos(ids))}
             >
@@ -170,7 +200,14 @@ export function SelectionBar({
           title="Delete forever?"
           text={`${ids.length === 1 ? "This item" : `These ${ids.length} items`} will be deleted from your server. This cannot be undone.`}
           confirmLabel="Delete forever"
-          onConfirm={() => run(() => void deletePhotos(ids))}
+          onConfirm={() =>
+            run(
+              () =>
+                void (mode === "hidden"
+                  ? deleteHidden(ids)
+                  : deletePhotos(ids)),
+            )
+          }
           onClose={() => setDialog(null)}
         />
       )}

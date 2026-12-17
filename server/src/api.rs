@@ -3,13 +3,13 @@
 use crate::{
     App, backup,
     error::{AppError, Result},
-    files, info,
+    files, hidden, info,
     model::*,
-    session,
+    session::{self, Current},
     store::Store,
 };
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{DefaultBodyLimit, FromRequest, Path, Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware,
@@ -54,6 +54,9 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/session/everyone", delete(session::lock_everyone))
         .route("/sessions", get(session::list))
         .route("/sessions/{id}", delete(session::end))
+        .route("/hidden", get(hidden::show))
+        .route("/hidden/open", post(hidden::open).delete(hidden::close))
+        .route("/hidden/pin", put(hidden::set_pin))
         .route("/info", get(info::show))
         .route("/backup", get(backup::send))
         .route_layer(middleware::from_fn_with_state(
@@ -238,11 +241,28 @@ struct PhotosChange {
     change: PhotoChange,
 }
 
+/// Hidden photos can only be changed, and shown again, while Hidden is open.
+/// Hiding takes a PIN to be set, so that the photos can be found again.
+fn check_hidden(app: &App, session: uuid::Uuid, ids: &[Uuid], showing: bool) -> Result<()> {
+    if showing || app.store.any_hidden(ids) {
+        hidden::require_open(app, session)?;
+    }
+    Ok(())
+}
+
 async fn change_photos(
     State(app): AppState,
+    Extension(Current(session)): Extension<Current>,
     Body(PhotosChange { ids, mut change }): Body<PhotosChange>,
 ) -> Result<Response> {
     check_ids(&ids)?;
+    check_hidden(&app, session, &ids, change.hidden == Some(false))?;
+    if change.hidden == Some(true) && app.store.hidden_pin().is_none() {
+        return Err(AppError::new(
+            StatusCode::CONFLICT,
+            "Set a PIN for Hidden first, in Settings.",
+        ));
+    }
     if let Some(caption) = &mut change.caption {
         *caption = caption.trim().to_string();
         check(caption.chars().count() <= 500)?;
@@ -251,8 +271,13 @@ async fn change_photos(
     Ok(Json(json!({ "photos": photos })).into_response())
 }
 
-async fn delete_photos(State(app): AppState, Body(Ids { ids }): Body<Ids>) -> Result<Response> {
+async fn delete_photos(
+    State(app): AppState,
+    Extension(Current(session)): Extension<Current>,
+    Body(Ids { ids }): Body<Ids>,
+) -> Result<Response> {
     check_ids(&ids)?;
+    check_hidden(&app, session, &ids, false)?;
     let ids = with_store(&app, move |store| store.delete_photos(&ids)).await?;
     Ok(Json(json!({ "ids": ids })).into_response())
 }

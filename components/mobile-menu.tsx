@@ -19,7 +19,7 @@ import { fileUrl } from "@/lib/request";
 import { useIsSensitive } from "@/lib/sensitive";
 import { useStore } from "@/lib/store";
 import { totalProgress, uploads } from "@/lib/uploads";
-import { isCurrent, PAGES } from "./app-pages";
+import { isCurrent, usePages } from "./app-pages";
 import { BlurMark, blurredImage } from "./blurred";
 import { LockButton } from "./lock-button";
 import { ThemeToggle } from "./theme-toggle";
@@ -172,6 +172,7 @@ const tool =
 
 function Menu({ onPick }: { onPick: () => void }) {
   const pathname = usePathname();
+  const pages = usePages();
   const { photos, albums } = useStore(library);
   const people = usePeople().filter(({ person }) => !person.hidden).length;
   const progress = totalProgress(useStore(uploads));
@@ -194,7 +195,7 @@ function Menu({ onPick }: { onPick: () => void }) {
       </div>
 
       <nav aria-label="Main" className="grid gap-1">
-        {PAGES.map(({ href, label, Icon }, index) => {
+        {pages.map(({ href, label, Icon }, index) => {
           const active = isCurrent(href, pathname);
           return (
             <Link

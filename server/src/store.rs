@@ -8,6 +8,7 @@
 //! albums.json, people.json, settings.json
 //! locks.json                           how often every device was locked
 //! sessions.json                        the devices that are unlocked now
+//! hidden.json                          the Hidden PIN, hashed
 //! ```
 //!
 //! All records are also in memory, so reading never waits for the disk.
@@ -49,6 +50,7 @@ struct Records {
     settings: Settings,
     locks: u64,
     sessions: Vec<Session>,
+    hidden_pin: Option<HiddenPin>,
 }
 
 pub struct Store {
@@ -123,6 +125,7 @@ impl Store {
             settings: read_json(&root.join("settings.json"))?.unwrap_or_default(),
             locks: read_json(&root.join("locks.json"))?.unwrap_or_default(),
             sessions: read_json(&root.join("sessions.json"))?.unwrap_or_default(),
+            hidden_pin: read_json(&root.join("hidden.json"))?,
             ..Records::default()
         };
         for entry in fs::read_dir(&photos_folder)? {
@@ -205,7 +208,12 @@ impl Store {
     pub fn library(&self) -> Library {
         let space = self.space();
         let records = self.read();
-        let mut photos: Vec<Photo> = records.photos.values().cloned().collect();
+        let mut photos: Vec<Photo> = records
+            .photos
+            .values()
+            .filter(|photo| !photo.hidden)
+            .cloned()
+            .collect();
         let mut albums = records.albums.clone();
         let settings = records.settings.clone();
         drop(records);
@@ -218,6 +226,48 @@ impl Store {
             settings,
             space,
         }
+    }
+
+    // ---- Hidden ----
+
+    pub fn hidden_photos(&self) -> Vec<Photo> {
+        let mut photos: Vec<Photo> = self
+            .read()
+            .photos
+            .values()
+            .filter(|photo| photo.hidden)
+            .cloned()
+            .collect();
+        photos.sort_by(|a, b| b.taken_at.cmp(&a.taken_at).then(a.id.cmp(&b.id)));
+        photos
+    }
+
+    pub fn is_hidden(&self, id: Uuid) -> bool {
+        self.read()
+            .photos
+            .get(&id)
+            .is_some_and(|photo| photo.hidden)
+    }
+
+    pub fn any_hidden(&self, ids: &[Uuid]) -> bool {
+        let records = self.read();
+        ids.iter()
+            .any(|id| records.photos.get(id).is_some_and(|photo| photo.hidden))
+    }
+
+    pub fn has_hidden(&self) -> bool {
+        self.read().photos.values().any(|photo| photo.hidden)
+    }
+
+    pub fn hidden_pin(&self) -> Option<HiddenPin> {
+        self.read().hidden_pin.clone()
+    }
+
+    pub fn set_hidden_pin(&self, pin: HiddenPin) -> Result<()> {
+        let _change = self.change();
+        write_json(&self.root.join("hidden.json"), &pin)?;
+        self.write().hidden_pin = Some(pin);
+        Ok(())
     }
 
     // ---- Uploads ----
@@ -274,6 +324,7 @@ impl Store {
         photo.uploaded_at = now();
         photo.favorite = false;
         photo.trashed_at = None;
+        photo.hidden = false;
         write_json(&folder.join("photo.json"), &photo)?;
         fs::remove_file(folder.join("plan.json"))?;
         fs::rename(&folder, self.photo_folder(photo.id))?;
@@ -315,6 +366,7 @@ impl Store {
                 .album_ids
                 .retain(|id| Some(*id) != change.add_album && Some(*id) != change.remove_album);
             photo.album_ids.extend(change.add_album);
+            photo.hidden = change.hidden.unwrap_or(photo.hidden);
             match change.trashed {
                 Some(true) if photo.trashed_at.is_none() => photo.trashed_at = Some(now()),
                 Some(false) => photo.trashed_at = None,
@@ -602,11 +654,18 @@ impl Store {
 
     // ---- People ----
 
+    /// Faces in hidden photos are left out, so People does not give them away.
     pub fn faces(&self) -> FaceLibrary {
         let records = self.read();
+        let shown = |id: &Uuid| records.photos.get(id).is_none_or(|photo| !photo.hidden);
         FaceLibrary {
             people: records.people.clone(),
-            photos: records.faces.clone(),
+            photos: records
+                .faces
+                .iter()
+                .filter(|(id, _)| shown(id))
+                .map(|(id, faces)| (*id, faces.clone()))
+                .collect(),
         }
     }
 

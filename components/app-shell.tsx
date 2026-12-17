@@ -15,7 +15,7 @@ import { useStore } from "@/lib/store";
 import { showToast } from "@/lib/toasts";
 import { watchForUpdates } from "@/lib/updates";
 import { addUploads, totalProgress, uploads } from "@/lib/uploads";
-import { isCurrent, PAGES } from "./app-pages";
+import { isCurrent, usePages } from "./app-pages";
 import { ApertureMark } from "./aperture";
 import { LockButton } from "./lock-button";
 import { MobileMenu } from "./mobile-menu";
@@ -47,11 +47,12 @@ const railRow =
 
 function Navigation() {
   const pathname = usePathname();
+  const pages = usePages();
   const progress = totalProgress(useStore(uploads));
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-1">
-      {PAGES.map(({ href, label, Icon }, order) => {
+      {pages.map(({ href, label, Icon }, order) => {
         const active = isCurrent(href, pathname);
         return (
           <Link

@@ -5,11 +5,13 @@ use crate::{
     App,
     api::with_store,
     error::{AppError, Result},
+    session::Current,
 };
 use axum::{
+    Extension,
     body::Body,
     extract::State,
-    http::{HeaderValue, header},
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use futures_util::stream;
@@ -60,7 +62,18 @@ fn write_archive(files: Vec<(PathBuf, String)>, output: impl Write) -> io::Resul
     archive.into_inner()?.flush()
 }
 
-pub async fn send(State(app): State<Arc<App>>) -> Result<Response> {
+/// Hidden photos are in the backup too, so it needs Hidden to be open when
+/// there are any.
+pub async fn send(
+    State(app): State<Arc<App>>,
+    Extension(Current(session)): Extension<Current>,
+) -> Result<Response> {
+    if app.store.has_hidden() && !app.hidden.is_open(session) {
+        return Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            "Open Hidden first, so the backup can include its photos.",
+        ));
+    }
     let files = with_store(&app, |store| Ok(store.files_to_back_up())).await?;
     let (sender, receiver) = channel(PARTS_WAITING);
     tokio::task::spawn_blocking(move || {

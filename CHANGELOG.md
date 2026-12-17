@@ -3,6 +3,27 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
+## Unreleased
+
+### Added
+
+- **Hidden**: move photos out of Photos, albums, Memories, People, search and
+  Trash. They open only with a PIN, on one device at a time, and Hidden
+  locks again on leaving it or after 15 minutes without use. The server
+  enforces it: hidden photos, their files and their faces are not sent
+  until the PIN is given, and their files are never cached.
+- The Hidden PIN is set and changed in Settings > Security with the Appy
+  password, which also resets a forgotten PIN. Hidden can be left out of
+  the menu on each device.
+- **Search filters** on the Photos page: people, a date range, camera,
+  with or without location, and favorites. They work together with the
+  search box, which now also shows how many items match.
+
+### Changed
+
+- A backup needs Hidden to be open when there are hidden photos, since it
+  includes them.
+
 ## 0.5.0
 
 ### Added

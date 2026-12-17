@@ -188,7 +188,7 @@ function useSelection(photos: Photo[]) {
   return { picked, selected, selecting, toggle, toggleAll, clear };
 }
 
-export type GalleryMode = "library" | "album" | "person" | "trash";
+export type GalleryMode = "library" | "album" | "person" | "trash" | "hidden";
 
 export function Gallery({
   photos,

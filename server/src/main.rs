@@ -12,6 +12,7 @@ mod backup;
 mod device;
 mod error;
 mod files;
+mod hidden;
 mod info;
 mod model;
 mod pages;
@@ -41,6 +42,7 @@ const CLEAN_UP_EVERY: Duration = Duration::from_secs(60 * 60);
 pub struct App {
     pub store: store::Store,
     pub lock: session::Lock,
+    pub hidden: hidden::Doors,
     pub web: PathBuf,
     pub started: Instant,
 }
@@ -118,6 +120,7 @@ async fn run() -> Result<(), String> {
     );
     let app = Arc::new(App {
         lock: session::Lock::new(&password, store.locks()),
+        hidden: hidden::Doors::default(),
         store,
         web,
         started: Instant::now(),

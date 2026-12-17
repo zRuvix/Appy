@@ -133,20 +133,26 @@ impl Lock {
             .find_map(|token| self.accepts(token.trim()))
     }
 
+    /// Whether this is APP_PASSWORD, without telling how close it was.
+    pub fn is_password(&self, attempt: &str) -> bool {
+        let attempt: [u8; 32] = Sha256::digest(attempt).into();
+        bool::from(attempt.ct_eq(&self.password))
+    }
+
     fn failures(&self) -> MutexGuard<'_, HashMap<Option<IpAddr>, Failures>> {
         self.failures
             .lock()
             .unwrap_or_else(|error| error.into_inner())
     }
 
-    fn too_many_tries(&self, address: IpAddr) -> bool {
+    pub fn too_many_tries(&self, address: IpAddr) -> bool {
         let mut failures = self.failures();
         failures.retain(|_, entry| entry.since.elapsed() < WINDOW);
         let count = |who| failures.get(&who).map_or(0, |entry| entry.count);
         count(Some(address)) >= TRIES || count(None) >= TRIES_IN_TOTAL
     }
 
-    fn add_failure(&self, address: IpAddr) {
+    pub fn add_failure(&self, address: IpAddr) {
         let mut failures = self.failures();
         for who in [Some(address), None] {
             let entry = failures.entry(who).or_insert(Failures {
@@ -160,7 +166,7 @@ impl Lock {
 
 /// The visitor's address. The header is only believed when it comes from a
 /// proxy on this machine or in its private network, such as Caddy.
-fn visitor(peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
+pub fn visitor(peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
     let peer = peer.ip().to_canonical();
     let near = match peer {
         IpAddr::V4(ip) => ip.is_loopback() || ip.is_private(),

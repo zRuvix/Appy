@@ -197,3 +197,13 @@ export async function deleteAlbum(id: string) {
     albums: state.albums.filter((album) => album.id !== id),
   }));
 }
+
+/** Takes photos out of the library, such as ones moved into Hidden. */
+export function removeFromLibrary(ids: string[]) {
+  changesMade += 1;
+  const gone = new Set(ids);
+  library.set((state) => ({
+    ...state,
+    photos: state.photos.filter((photo) => !gone.has(photo.id)),
+  }));
+}

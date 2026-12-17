@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   EyeSlash,
   Heart,
   InfoCircle,
@@ -17,6 +18,7 @@ import {
   Undo,
 } from "reicon-react";
 import { downloadPhotos } from "@/lib/download";
+import { deleteHidden, hidePhotos, unhidePhotos } from "@/lib/hidden";
 import {
   changePhotos,
   deletePhotos,
@@ -485,7 +487,7 @@ export function Viewer({
             <ArrowLeft {...icon} />
           </ViewerButton>
           <div className="ml-auto flex">
-            {photos.length > 1 && mode !== "trash" && (
+            {photos.length > 1 && mode !== "trash" && mode !== "hidden" && (
               <ViewerButton
                 label={wantsPlay ? "Pause slideshow" : "Play slideshow"}
                 pressed={wantsPlay}
@@ -504,7 +506,30 @@ export function Viewer({
                 </motion.span>
               </ViewerButton>
             )}
-            {mode === "trash" ? (
+            {mode === "hidden" ? (
+              <>
+                <ViewerButton
+                  label="Show in Photos again"
+                  onClick={() =>
+                    removeWith(() => void unhidePhotos([photo.id]))
+                  }
+                >
+                  <Eye {...icon} />
+                </ViewerButton>
+                <ViewerButton
+                  label="Download"
+                  onClick={() => void downloadPhotos([photo])}
+                >
+                  <Download {...icon} />
+                </ViewerButton>
+                <ViewerButton
+                  label="Delete forever"
+                  onClick={() => setDialog("delete")}
+                >
+                  <Trash {...icon} />
+                </ViewerButton>
+              </>
+            ) : mode === "trash" ? (
               <>
                 <ViewerButton
                   label="Restore"
@@ -554,6 +579,12 @@ export function Viewer({
                   onClick={() => void downloadPhotos([photo])}
                 >
                   <Download {...icon} />
+                </ViewerButton>
+                <ViewerButton
+                  label="Move to Hidden"
+                  onClick={() => removeWith(() => void hidePhotos([photo.id]))}
+                >
+                  <EyeSlash {...icon} />
                 </ViewerButton>
                 <ViewerButton
                   label="Move to trash"
@@ -634,7 +665,14 @@ export function Viewer({
           title="Delete forever?"
           text="This item will be deleted from your server. This cannot be undone."
           confirmLabel="Delete forever"
-          onConfirm={() => removeWith(() => void deletePhotos([photo.id]))}
+          onConfirm={() =>
+            removeWith(
+              () =>
+                void (mode === "hidden"
+                  ? deleteHidden([photo.id])
+                  : deletePhotos([photo.id])),
+            )
+          }
           onClose={() => setDialog(null)}
         />
       )}

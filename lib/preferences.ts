@@ -105,3 +105,12 @@ export function isFirstTime(name: string) {
   write(name, "shown");
   return read(name) !== null;
 }
+
+/** Whether Hidden is in the menu. Off, it is still in Settings. */
+export const hiddenInMenu = createStore(true);
+if (read("hidden-in-menu") === "no") hiddenInMenu.set(false);
+
+export function setHiddenInMenu(shown: boolean) {
+  hiddenInMenu.set(shown);
+  write("hidden-in-menu", shown ? "yes" : "no");
+}
