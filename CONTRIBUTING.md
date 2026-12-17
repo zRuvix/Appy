@@ -26,9 +26,19 @@ Both also run on every pull request.
 - A setting for every device goes in both `lib/types.ts` and
   `server/src/model.rs`.
 - Keep the app working without anything but the Appy server: no outside
-  services, and no photo leaves the user's server.
+  services, and no photo leaves the user's server. The update check in
+  `lib/updates.ts` is the one exception, and it can be turned off.
 - When you update `onnxruntime-web`, copy `ort-wasm-simd-threaded.wasm` and
   `ort-wasm-simd-threaded.asyncify.wasm` into `public/nudity-model` again.
+
+## Releasing
+
+1. Raise `version` in `package.json` (`npm version minor --no-git-tag-version`)
+   and commit it.
+2. Run `npm run release`. It tags the version and pushes the tag.
+
+GitHub then builds `ghcr.io/zruvix/appy` for Intel/AMD and ARM and creates the
+release. Every Appy that looks for updates shows it within a day.
 
 ## Reporting bugs
 

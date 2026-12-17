@@ -59,7 +59,7 @@ await writeFile(
   compose
     .replace("build: .", "build: ./app")
     .replaceAll("./deploy/", "./")
-    .replace(/^# Builds and runs Appy from this folder\..*$/m, "# Runs Appy. See HOSTING.md."),
+    .replace("See deploy/HOSTING.md.", "See HOSTING.md."),
 );
 
 await pack(bundle, "appy", `${root}dist/appy.tar.gz`, (path) =>

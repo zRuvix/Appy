@@ -19,30 +19,20 @@ curl -fsSL https://get.docker.com | sh
 
 ## 3. Get Appy onto the server
 
-Either way ends in a folder with `compose.yml` and `env.example` in it.
-
-**From the source**, if the server can reach your Git repository. Docker builds
-everything, so the server needs nothing else:
-
 ```
-git clone YOUR-REPOSITORY /opt/appy
+git clone https://github.com/zRuvix/Appy.git /opt/appy
 cd /opt/appy
 cp deploy/env.example .env
 ```
 
-**As a bundle**, built on your computer with `npm run bundle`. The server then
-builds nothing:
+This only fetches the settings files. Appy itself comes as a ready-made image,
+`ghcr.io/zruvix/appy`, for Intel, AMD and ARM servers, so the server builds
+nothing.
 
-```
-scp dist/appy.tar.gz root@YOUR-SERVER-IP:/opt/
-```
-
-and on the server:
-
-```
-cd /opt && tar xzf appy.tar.gz && cd appy
-cp env.example .env
-```
+To build from the source instead, add `--build` to every
+`docker compose up` below. To run without GitHub at all, make a bundle on your
+computer with `npm run bundle`, copy `dist/appy.tar.gz` to `/opt`, and unpack it
+with `tar xzf appy.tar.gz`. Its folder works the same way.
 
 ## 4. Choose the web server and start Appy
 
@@ -51,7 +41,7 @@ In `.env`, set `APP_PASSWORD`, `DOMAIN` and `COMPOSE_PROFILES`.
 ### Caddy (`COMPOSE_PROFILES=caddy`)
 
 ```
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open `https://` and your domain. The certificate arrives by itself within a
@@ -69,7 +59,7 @@ docker compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standal
 Then start everything:
 
 ```
-docker compose up -d --build
+docker compose up -d
 ```
 
 The certificate is kept in `certs`. Certbot renews it by itself, and Nginx
@@ -78,7 +68,7 @@ picks up the new one within 6 hours.
 ### Your own web server (`COMPOSE_PROFILES=`)
 
 ```
-docker compose up -d --build
+docker compose up -d
 ```
 
 Appy answers on `127.0.0.1:1017`. Point your web server there:
@@ -120,19 +110,28 @@ docker compose up -d
 
 ## Update
 
-`.env`, `data` and `certs` stay as they are.
-
-From the source:
-
-```
-cd /opt/appy && git pull && docker compose up -d --build
-```
-
-As a bundle: make a new one with `npm run bundle`, copy it to `/opt`, then:
+When a new version is out, Settings > About says so, along with what to run.
+In Appy's folder on the server:
 
 ```
-cd /opt && tar xzf appy.tar.gz && cd appy && docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
+
+That takes a few seconds, and only what changed restarts. `.env`, `data` and
+`certs` stay as they are. A device that still has the old page open offers to
+reload in Settings > About.
+
+**Automatic updates:** to update every night at 4, run `crontab -e` and add:
+
+```
+0 4 * * * cd /opt/appy && docker compose pull -q && docker compose up -d
+```
+
+**Stay on one version:** set `APPY_VERSION=0.4` in `.env`. You then get only
+fixes for 0.4, until you change it.
+
+From the source: `git pull && docker compose up -d --build`. From a bundle:
+unpack the new one over the old folder and run `docker compose up -d --build`.
 
 ## If something is wrong
 

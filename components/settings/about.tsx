@@ -8,8 +8,15 @@ import { request } from "@/lib/request";
 import { useStore } from "@/lib/store";
 import { showToast } from "@/lib/toasts";
 import type { ServerInfo } from "@/lib/types";
+import {
+  checkForUpdate,
+  newRelease,
+  setUpdateChecks,
+  UPDATE_COMMAND,
+  updateChecks,
+} from "@/lib/updates";
 import { ApertureMark } from "../aperture";
-import { Row, rowButton, Section } from "./parts";
+import { Row, rowButton, Section, SwitchRow } from "./parts";
 
 const APP_VERSION = process.env.APP_VERSION!;
 const built = new Date(process.env.APP_BUILT!);
@@ -28,6 +35,17 @@ export function AboutSection() {
   const { photos, albums, space } = useStore(library);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
+  const release = useStore(newRelease);
+  const checking = useStore(updateChecks);
+  const [updateNote, setUpdateNote] = useState("");
+
+  const checkUpdate = useCallback((now: boolean) => {
+    checkForUpdate(now).then(
+      (found) => setUpdateNote(found ? "" : "Appy is up to date."),
+      (problem: Error) => setUpdateNote(problem.message),
+    );
+  }, []);
+  useEffect(() => checkUpdate(false), [checkUpdate]);
 
   const load = useCallback(() => {
     ask().then(
@@ -67,6 +85,15 @@ export function AboutSection() {
       ]
     : [];
 
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(UPDATE_COMMAND);
+      showToast("Copied. Run it in Appy's folder on the server.");
+    } catch {
+      showToast("This browser does not allow copying here.");
+    }
+  }
+
   async function copy() {
     const lines = [["App version", APP_VERSION], ...facts];
     try {
@@ -80,7 +107,7 @@ export function AboutSection() {
   }
 
   return (
-    <Section title="About">
+    <Section title="About" id="about">
       <div className="flex items-center gap-4 py-4">
         <ApertureMark open={0.5} className="size-14 shrink-0 rounded-control" />
         <div className="min-w-0">
@@ -96,6 +123,45 @@ export function AboutSection() {
           </p>
         </div>
       </div>
+      {release && (
+        <Row
+          title={`Appy ${release.version} is ready`}
+          text={
+            <>
+              You have {APP_VERSION}. To update, run{" "}
+              <code className="font-semibold break-all">{UPDATE_COMMAND}</code>{" "}
+              in Appy&apos;s folder on the server.
+            </>
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={release.url}
+              target="_blank"
+              rel="noreferrer"
+              className={rowButton}
+            >
+              What&apos;s new
+            </a>
+            <button type="button" onClick={copyCommand} className={rowButton}>
+              <Copy size={18} weight="Filled" aria-hidden /> Copy command
+            </button>
+          </div>
+        </Row>
+      )}
+      <SwitchRow
+        title="Look for updates"
+        text={
+          checking && updateNote
+            ? updateNote
+            : "Once a day, this device asks GitHub for the newest version."
+        }
+        on={checking}
+        onChange={(on) => {
+          setUpdateNote("");
+          setUpdateChecks(on);
+        }}
+      />
       {info && info.version !== APP_VERSION && (
         <Row
           title="This page is from another version"
@@ -124,7 +190,14 @@ export function AboutSection() {
         </dl>
       )}
       <div className="flex flex-wrap gap-2 py-4">
-        <button type="button" onClick={load} className={rowButton}>
+        <button
+          type="button"
+          onClick={() => {
+            load();
+            checkUpdate(true);
+          }}
+          className={rowButton}
+        >
           <Refresh size={18} weight="Filled" aria-hidden /> Check again
         </button>
         {info && (

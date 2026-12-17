@@ -35,9 +35,11 @@ as plain files in one folder you can back up.
   you choose, and repeated wrong guesses are slowed down.
 - **Backup** of everything as one file, from the Settings page.
 - **Installable** as an app on phones and desktops.
+- **Update notices** when a new version is out, and one command to update.
 
 Face and nudity detection run on your device in the browser. No photo is ever
-sent anywhere but your own server.
+sent anywhere but your own server. The only other request is the daily update
+check to GitHub, which you can turn off in Settings > About.
 
 ## Quick start with Docker
 
@@ -48,10 +50,24 @@ git clone https://github.com/zRuvix/Appy.git
 cd Appy
 cp deploy/env.example .env
 nano .env            # set APP_PASSWORD and DOMAIN
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open `https://` and your domain. Caddy fetches the HTTPS certificate by itself.
+The image, `ghcr.io/zruvix/appy`, runs on Intel, AMD and ARM servers. Add
+`--build` to build it from the source instead.
+
+### Updating
+
+Appy tells you in Settings > About when a new version is out. To update:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Your photos and settings stay. A nightly cron job can do it for you, and
+`APPY_VERSION` in `.env` can hold Appy at one version; see
+[deploy/HOSTING.md](deploy/HOSTING.md#update).
 
 Appy listens on port **1017**. In front of it you can use:
 
@@ -72,6 +88,7 @@ updates and running without Docker.
 | `DOMAIN` | The address of the app, for Caddy or Nginx. | |
 | `COMPOSE_PROFILES` | `caddy`, `nginx` or empty. | `caddy` |
 | `APPY_LISTEN` | Where port 1017 is published on the host. | `127.0.0.1:1017` |
+| `APPY_VERSION` | The release to run, such as `0.4`. | `latest` |
 | `APPY_DATA` | Where photos are kept, outside Docker. | `data` |
 | `APPY_ADDRESS` | Where the server listens, outside Docker. | `127.0.0.1:1017` |
 
@@ -94,6 +111,7 @@ Open http://localhost:3000. Photos are kept in `data`.
 | `npm run bundle` | `dist/appy.tar.gz`: ready-built for Linux servers with Intel, AMD or ARM. |
 | `npm run lint` | Checks the app's code. |
 | `npm test` | Runs the server's tests. |
+| `npm run release` | Publishes the version in `package.json` as a release. |
 
 ## How it works
 

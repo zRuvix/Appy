@@ -12,13 +12,15 @@ export const rowButton = `${quietButton} bg-background!`;
 
 export function Section({
   title,
+  id,
   children,
 }: {
   title: string;
+  id?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-8">
+    <section id={id} className="mt-8 scroll-mt-6">
       <h2 className="mb-2 text-xl font-bold">{title}</h2>
       <div className="divide-y divide-background rounded-panel bg-raised px-4">
         {children}

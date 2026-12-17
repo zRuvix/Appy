@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1
 # Builds Appy from this folder: `docker compose up -d --build`.
-# For the ready-made bundle from `npm run bundle`, see deploy/Dockerfile.
+# Releases are built from it too, for Intel/AMD and ARM, and published as
+# ghcr.io/zruvix/appy. For the bundle from `npm run bundle`, see
+# deploy/Dockerfile.
 
-# The app's pages, as plain files.
-FROM node:22-alpine AS pages
+# The app's pages, as plain files. They are the same on every processor.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS pages
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -12,9 +14,17 @@ RUN node --input-type=module -e "import { buildPages } from './scripts/pages.mjs
  # The app loads its own copy of these from `nudity-model`.
  && rm -f out/_next/static/media/ort-wasm*.wasm
 
-# The server, as one program that needs nothing else.
-FROM rust:1-alpine AS server
-RUN apk add --no-cache musl-dev
+# The server, as one program that needs nothing else. It is built on this
+# machine's processor for the image's, which is much faster than emulating it.
+FROM --platform=$BUILDPLATFORM rust:1-alpine AS server
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) target=x86_64-unknown-linux-musl ;; \
+      arm64) target=aarch64-unknown-linux-musl ;; \
+      *) echo "Appy does not build for $TARGETARCH." >&2; exit 1 ;; \
+    esac \
+ && echo "$target" > /target \
+ && rustup target add "$target"
 WORKDIR /src/server
 # build.rs takes the version from package.json.
 COPY package.json /src/package.json
@@ -22,8 +32,10 @@ COPY server/Cargo.toml server/Cargo.lock server/build.rs ./
 COPY server/src ./src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/server/target \
-    cargo build --release --locked \
- && cp target/release/appy /appy
+    target=$(cat /target) \
+ && cargo build --release --locked --target "$target" \
+      --config "target.$target.linker=\"rust-lld\"" \
+ && cp "target/$target/release/appy" /appy
 
 FROM scratch
 COPY --from=server /appy /appy

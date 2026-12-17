@@ -12,6 +12,8 @@ import { library, loadLibrary, refreshIfOld } from "@/lib/library-store";
 import { watchForIdle } from "@/lib/lock";
 import { calmMotion, sidebarCollapsed, toggleSidebar } from "@/lib/preferences";
 import { useStore } from "@/lib/store";
+import { showToast } from "@/lib/toasts";
+import { watchForUpdates } from "@/lib/updates";
 import { addUploads, totalProgress, uploads } from "@/lib/uploads";
 import { isCurrent, PAGES } from "./app-pages";
 import { ApertureMark } from "./aperture";
@@ -253,6 +255,15 @@ function DropTarget() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const calm = useStore(calmMotion);
+  const router = useRouter();
+  useEffect(() => {
+    void watchForUpdates((release) =>
+      showToast(`Appy ${release.version} is ready`, {
+        label: "See",
+        run: () => router.push("/settings#about"),
+      }),
+    );
+  }, [router]);
   useEffect(() => {
     void loadLibrary();
     const stopFaces = watchForFaces();

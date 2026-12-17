@@ -1,12 +1,15 @@
-# Builds and runs Appy from this folder. See deploy/HOSTING.md.
-#   docker compose up -d --build
+# Runs Appy. See deploy/HOSTING.md.
+#   Start or update:      docker compose pull && docker compose up -d
+#   Build from this folder instead: docker compose up -d --build
 # COMPOSE_PROFILES in .env picks the web server in front: caddy, nginx or none.
 name: appy
 
 services:
   appy:
+    # The released image, for Intel/AMD and ARM. APPY_VERSION in .env can
+    # hold it at one version, such as 0.4.
+    image: ghcr.io/zruvix/appy:${APPY_VERSION:-latest}
     build: .
-    image: appy
     restart: unless-stopped
     environment:
       APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
