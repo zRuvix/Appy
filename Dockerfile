@@ -33,8 +33,11 @@ COPY server/src ./src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/server/target \
     target=$(cat /target) \
+ # Another processor's program is linked with Rust's own linker.
+ && if [ "$target" != "$(rustc -vV | sed -n 's/^host: //p')" ]; then \
+      export CARGO_TARGET_$(echo "$target" | tr a-z- A-Z_)_LINKER=rust-lld; \
+    fi \
  && cargo build --release --locked --target "$target" \
-      --config "target.$target.linker=\"rust-lld\"" \
  && cp "target/$target/release/appy" /appy
 
 FROM scratch
