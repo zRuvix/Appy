@@ -42,7 +42,7 @@ fn find(web: &Path, address: &str) -> Option<PathBuf> {
 
 pub async fn serve(State(app): State<Arc<App>>, request: Request) -> Response {
     let address = request.uri().path().to_string();
-    let open = app.lock.is_open(request.headers());
+    let open = crate::session::open_session(&app, request.headers()).is_some();
     if !open && !is_public(&address) {
         return Redirect::temporary("/unlock").into_response();
     }

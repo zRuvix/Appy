@@ -7,6 +7,7 @@
 //! uploads/<id>/                        uploads that are not finished
 //! albums.json, people.json, settings.json
 //! locks.json                           how often every device was locked
+//! sessions.json                        the devices that are unlocked now
 //! ```
 //!
 //! All records are also in memory, so reading never waits for the disk.
@@ -31,6 +32,10 @@ use std::{
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
+/// More devices than anyone has. Unlocking is limited too.
+const MOST_SESSIONS: usize = 200;
+/// How often the time a device was last used is updated, in seconds.
+const SEEN_EVERY: u64 = 5 * 60;
 const UNFINISHED: Duration = Duration::from_secs(24 * 60 * 60);
 /// Kept free, so the server itself can always go on working.
 const RESERVED_SPACE: u64 = 512 * 1024 * 1024;
@@ -43,6 +48,7 @@ struct Records {
     people: People,
     settings: Settings,
     locks: u64,
+    sessions: Vec<Session>,
 }
 
 pub struct Store {
@@ -116,6 +122,7 @@ impl Store {
             people: read_json(&root.join("people.json"))?.unwrap_or_default(),
             settings: read_json(&root.join("settings.json"))?.unwrap_or_default(),
             locks: read_json(&root.join("locks.json"))?.unwrap_or_default(),
+            sessions: read_json(&root.join("sessions.json"))?.unwrap_or_default(),
             ..Records::default()
         };
         for entry in fs::read_dir(&photos_folder)? {
@@ -352,10 +359,13 @@ impl Store {
         Ok(deleted)
     }
 
-    /// Empties old trash, and removes uploads that were never finished.
+    /// Empties old trash, removes uploads that were never finished and
+    /// forgets devices whose unlock ran out.
     pub fn clean_up(&self) -> Result<()> {
         self.empty_old_trash()?;
-        self.remove_unfinished()
+        self.remove_unfinished()?;
+        let now = OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
+        self.forget_old_sessions(now)
     }
 
     fn empty_old_trash(&self) -> Result<()> {
@@ -460,7 +470,87 @@ impl Store {
         let locks = self.locks() + 1;
         write_json(&self.root.join("locks.json"), &locks)?;
         self.write().locks = locks;
+        write_json(&self.root.join("sessions.json"), &Vec::<Session>::new())?;
+        self.write().sessions.clear();
         Ok(locks)
+    }
+
+    // ---- Unlocked devices ----
+
+    pub fn sessions(&self) -> Vec<Session> {
+        self.read().sessions.clone()
+    }
+
+    /// Changes the sessions, then writes them down.
+    fn edit_sessions<T>(&self, edit: impl FnOnce(&mut Vec<Session>) -> T) -> Result<T> {
+        let _change = self.change();
+        let mut sessions = self.sessions();
+        let result = edit(&mut sessions);
+        write_json(&self.root.join("sessions.json"), &sessions)?;
+        self.write().sessions = sessions;
+        Ok(result)
+    }
+
+    pub fn add_session(&self, session: Session) -> Result<()> {
+        self.edit_sessions(|sessions| {
+            sessions.push(session);
+            // Only the ones used most lately are kept.
+            if sessions.len() > MOST_SESSIONS {
+                sessions.sort_by_key(|session| std::cmp::Reverse(session.last_seen));
+                sessions.truncate(MOST_SESSIONS);
+            }
+        })
+    }
+
+    /// Whether it was there.
+    pub fn end_session(&self, id: Uuid) -> Result<bool> {
+        self.edit_sessions(|sessions| {
+            let before = sessions.len();
+            sessions.retain(|session| session.id != id);
+            sessions.len() != before
+        })
+    }
+
+    /// Notes that a device was used. None when the session was ended, and
+    /// otherwise whether the change is worth writing down.
+    pub fn saw_session(&self, id: Uuid, now: u64) -> Option<bool> {
+        let stale = |session: &Session| now.saturating_sub(session.last_seen) >= SEEN_EVERY;
+        let records = self.read();
+        let session = records.sessions.iter().find(|session| session.id == id)?;
+        if session.expires_at <= now {
+            return None;
+        }
+        if !stale(session) {
+            return Some(false);
+        }
+        drop(records);
+        let mut records = self.write();
+        let session = records
+            .sessions
+            .iter_mut()
+            .find(|session| session.id == id)?;
+        let stale = stale(session);
+        if stale {
+            session.last_seen = now;
+        }
+        Some(stale)
+    }
+
+    /// Writes down when each device was last used.
+    pub fn save_sessions(&self) -> Result<()> {
+        self.edit_sessions(|_| ())
+    }
+
+    fn forget_old_sessions(&self, now: u64) -> Result<()> {
+        if self
+            .read()
+            .sessions
+            .iter()
+            .all(|session| session.expires_at > now)
+        {
+            return Ok(());
+        }
+        self.edit_sessions(|sessions| sessions.retain(|session| session.expires_at > now))
     }
 
     // ---- About this server ----

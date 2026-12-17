@@ -52,6 +52,8 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         )
         .route("/faces/people", patch(change_people))
         .route("/session/everyone", delete(session::lock_everyone))
+        .route("/sessions", get(session::list))
+        .route("/sessions/{id}", delete(session::end))
         .route("/info", get(info::show))
         .route("/backup", get(backup::send))
         .route_layer(middleware::from_fn_with_state(

@@ -1,0 +1,51 @@
+# Changelog
+
+What changed in each release of Appy. Versions follow the `version` in
+`package.json`, which the app and the server share.
+
+## 0.5.0
+
+### Added
+
+- **Devices** in Settings lists every unlocked device: phones, tablets,
+  computers and Appy's own Android app, with the browser or model, when it
+  was last used and its address. Any one of them can be locked on its own,
+  so a lost phone no longer means locking everyone.
+- Apps can identify themselves with `X-Appy-Client: android/<version>` (and
+  `X-Appy-Device: <model>`), or with `AppyApp/<version>` in a WebView's
+  User-Agent. They are shown with an **App** badge.
+- Apps that send `X-Appy-Client` get their token in the unlock answer and
+  can send it as `Authorization: Bearer <token>` instead of a cookie.
+- `GET /api/sessions` and `DELETE /api/sessions/{id}`.
+
+### Changed
+
+- Unlocking now starts a session that is kept in `data/sessions.json`.
+  "Lock this device" ends it, and "Lock every device" ends them all. Sessions
+  whose time ran out are removed every hour.
+
+### Upgrading
+
+- Tokens from 0.4 are not accepted, so **every device asks for the password
+  once** after the update.
+
+## 0.4.0
+
+### Added
+
+- Prebuilt images at `ghcr.io/zruvix/appy` for amd64 and arm64. Updating is
+  `docker compose pull && docker compose up -d`, and `APPY_VERSION` can hold
+  a server at one version.
+- A daily check for new releases, shown as a toast and in Settings > About.
+  Each device can turn it off.
+- `npm run release` tags the version in `package.json` to publish it.
+
+### Fixed
+
+- Docker builds use `rust-lld` only when cross-compiling.
+
+## Earlier
+
+- Hosting with Docker on port 1017 behind Caddy or Nginx.
+- The Rust server: the password lock, uploads, and serving photos and videos.
+- MIT license, README, contributing guide and CI.

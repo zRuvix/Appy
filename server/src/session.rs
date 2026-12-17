@@ -1,14 +1,19 @@
-//! The password lock. A signed cookie proves that a device was unlocked.
+//! The password lock. A signed token proves that a device was unlocked, and
+//! names its session, so that one device can be locked on its own.
+//!
+//! Browsers keep the token in a cookie. The Android app may send it as
+//! `Authorization: Bearer <token>` instead; unlocking gives it the token.
 
 use crate::{
     App,
     api::with_store,
+    device,
     error::{AppError, Result},
-    model::MOST_UNLOCK_DAYS,
+    model::{MOST_UNLOCK_DAYS, Session},
 };
 use axum::{
     Json,
-    extract::{ConnectInfo, Request, State},
+    extract::{ConnectInfo, Path, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -28,6 +33,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use subtle::ConstantTimeEq;
+use uuid::Uuid;
 
 const COOKIE: &str = "appy_session";
 const DAY: u64 = 24 * 60 * 60;
@@ -74,10 +80,10 @@ impl Lock {
         }
     }
 
-    fn sign(&self, expires: &str) -> Hmac<Sha256> {
+    fn sign(&self, id: &str, expires: &str) -> Hmac<Sha256> {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("any key length works");
         let locks = self.locks.load(Ordering::Relaxed);
-        mac.update(format!("{locks}.{expires}").as_bytes());
+        mac.update(format!("{locks}.{id}.{expires}").as_bytes());
         mac
     }
 
@@ -86,35 +92,45 @@ impl Lock {
         self.locks.store(locks, Ordering::Relaxed);
     }
 
-    fn new_token(&self, days: u16) -> String {
-        let expires = (seconds_now() + u64::from(days) * DAY).to_string();
-        let signature = self.sign(&expires).finalize().into_bytes();
-        format!("{expires}.{}", URL_SAFE_NO_PAD.encode(signature))
+    fn new_token(&self, id: Uuid, expires: u64) -> String {
+        let (id, expires) = (id.simple().to_string(), expires.to_string());
+        let signature = self.sign(&id, &expires).finalize().into_bytes();
+        format!("{id}.{expires}.{}", URL_SAFE_NO_PAD.encode(signature))
     }
 
-    fn accepts(&self, token: &str) -> bool {
-        let Some((expires, signature)) = token.split_once('.') else {
-            return false;
-        };
-        let Ok(signature) = URL_SAFE_NO_PAD.decode(signature) else {
-            return false;
-        };
-        self.sign(expires).verify_slice(&signature).is_ok()
-            && expires.parse().is_ok_and(|expires: u64| {
-                // No token lasts longer than the ones made here.
-                let now = seconds_now();
-                expires > now && expires <= now + u64::from(MOST_UNLOCK_DAYS) * DAY
-            })
+    /// The session a token names, when the token is genuine and fresh.
+    fn accepts(&self, token: &str) -> Option<Uuid> {
+        let mut parts = token.splitn(3, '.');
+        let (id, expires, signature) = (parts.next()?, parts.next()?, parts.next()?);
+        let signature = URL_SAFE_NO_PAD.decode(signature).ok()?;
+        self.sign(id, expires).verify_slice(&signature).ok()?;
+        let expires: u64 = expires.parse().ok()?;
+        // No token lasts longer than the ones made here.
+        let now = seconds_now();
+        if expires <= now || expires > now + u64::from(MOST_UNLOCK_DAYS) * DAY {
+            return None;
+        }
+        Uuid::try_parse(id).ok()
     }
 
-    pub fn is_open(&self, headers: &HeaderMap) -> bool {
-        headers
+    /// The session of the token in a cookie or in an Authorization header.
+    /// Whether it was ended since is for the store to say.
+    fn session_id(&self, headers: &HeaderMap) -> Option<Uuid> {
+        let bearer = headers
+            .get_all(header::AUTHORIZATION)
+            .iter()
+            .filter_map(|value| value.to_str().ok()?.strip_prefix("Bearer "));
+        let cookies = headers
             .get_all(header::COOKIE)
             .iter()
             .filter_map(|value| value.to_str().ok())
             .flat_map(|value| value.split(';'))
             .filter_map(|pair| pair.trim().split_once('='))
-            .any(|(name, value)| name == COOKIE && self.accepts(value))
+            .filter(|(name, _)| *name == COOKIE)
+            .map(|(_, value)| value);
+        bearer
+            .chain(cookies)
+            .find_map(|token| self.accepts(token.trim()))
     }
 
     fn failures(&self) -> MutexGuard<'_, HashMap<Option<IpAddr>, Failures>> {
@@ -198,20 +214,119 @@ pub async fn unlock(
         ));
     }
     let days = app.store.settings().unlock_days;
-    let token = cookie(&headers, &app.lock.new_token(days), u64::from(days) * DAY);
-    let mut response = Json(json!({ "ok": true })).into_response();
-    response.headers_mut().insert(header::SET_COOKIE, token);
+    let now = seconds_now();
+    let expires = now + u64::from(days) * DAY;
+    let device = device::describe(&headers);
+    let session = Session {
+        id: Uuid::new_v4(),
+        kind: device.kind,
+        name: device.name,
+        system: device.system,
+        app_version: device.app_version,
+        address: Some(address.to_string()),
+        created_at: now,
+        last_seen: now,
+        expires_at: expires,
+    };
+    let token = app.lock.new_token(session.id, expires);
+    let id = session.id;
+    with_store(&app, move |store| store.add_session(session)).await?;
+
+    // The app is given the token, since it may not keep cookies.
+    let body = if device::is_app(&headers) {
+        json!({ "ok": true, "session": id, "token": token, "expiresAt": expires })
+    } else {
+        json!({ "ok": true })
+    };
+    let mut response = Json(body).into_response();
+    let cookie = cookie(&headers, &token, u64::from(days) * DAY);
+    response.headers_mut().insert(header::SET_COOKIE, cookie);
     Ok(response)
 }
+
+/// The session that is open on this device, if any. It also notes that the
+/// device was used.
+pub fn open_session(app: &Arc<App>, headers: &HeaderMap) -> Option<Uuid> {
+    let id = app.lock.session_id(headers)?;
+    let worth_saving = app.store.saw_session(id, seconds_now())?;
+    if worth_saving {
+        let app = app.clone();
+        tokio::spawn(async move {
+            let _ = with_store(&app, |store| store.save_sessions()).await;
+        });
+    }
+    Some(id)
+}
+
+/// The session of the request, put there by `require`.
+#[derive(Clone, Copy)]
+pub struct Current(pub Uuid);
 
 /// Locks this and every other device.
 pub async fn lock_everyone(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response> {
     let locks = with_store(&app, |store| store.lock_everyone()).await?;
     app.lock.lock_everyone(locks);
-    Ok(relock(headers).await)
+    Ok(cleared(headers))
 }
 
-pub async fn relock(headers: HeaderMap) -> Response {
+/// The unlocked devices, the one asking first.
+pub async fn list(State(app): State<Arc<App>>, request: Request) -> Response {
+    let current = request
+        .extensions()
+        .get::<Current>()
+        .map(|current| current.0);
+    let mut sessions = app.store.sessions();
+    sessions.sort_by_key(|session| {
+        (
+            Some(session.id) != current,
+            std::cmp::Reverse(session.last_seen),
+        )
+    });
+    let sessions: Vec<_> = sessions
+        .into_iter()
+        .map(|session| {
+            let mut value = json!(session);
+            value["current"] = json!(Some(session.id) == current);
+            value
+        })
+        .collect();
+    let mut response = Json(json!({ "sessions": sessions })).into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// Locks one device. Locking this one also removes its cookie.
+pub async fn end(
+    State(app): State<Arc<App>>,
+    Path(id): Path<Uuid>,
+    request: Request,
+) -> Result<Response> {
+    let current = request
+        .extensions()
+        .get::<Current>()
+        .map(|current| current.0);
+    let found = with_store(&app, move |store| store.end_session(id)).await?;
+    if !found {
+        return Err(AppError::not_found("That device is locked already."));
+    }
+    if current == Some(id) {
+        return Ok(cleared(request.headers().clone()));
+    }
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// Locks this device.
+pub async fn relock(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response> {
+    if let Some(id) = app.lock.session_id(&headers) {
+        with_store(&app, move |store| store.end_session(id)).await?;
+    }
+    Ok(cleared(headers))
+}
+
+/// Removes the cookie and the photos that the browser keeps.
+fn cleared(headers: HeaderMap) -> Response {
     let mut response = Json(json!({ "ok": true })).into_response();
     let changes = response.headers_mut();
     changes.insert(header::SET_COOKIE, cookie(&headers, "", 0));
@@ -221,11 +336,13 @@ pub async fn relock(headers: HeaderMap) -> Response {
 }
 
 /// Lets only unlocked devices through. Every route with photos is behind it.
-pub async fn require(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    if app.lock.is_open(request.headers()) {
-        next.run(request).await
-    } else {
-        AppError::new(StatusCode::UNAUTHORIZED, "Appy is locked.").into_response()
+pub async fn require(State(app): State<Arc<App>>, mut request: Request, next: Next) -> Response {
+    match open_session(&app, request.headers()) {
+        Some(id) => {
+            request.extensions_mut().insert(Current(id));
+            next.run(request).await
+        }
+        None => AppError::new(StatusCode::UNAUTHORIZED, "Appy is locked.").into_response(),
     }
 }
 
@@ -240,42 +357,82 @@ mod tests {
         headers
     }
 
+    fn in_days(days: u64) -> u64 {
+        seconds_now() + days * DAY
+    }
+
     #[test]
     fn only_its_own_tokens_open_it() {
         let lock = Lock::new("right", 0);
-        let token = lock.new_token(30);
-        assert!(lock.is_open(&with_cookie(&token)));
-        assert!(!Lock::new("changed", 0).is_open(&with_cookie(&token)));
-        assert!(!lock.is_open(&HeaderMap::new()));
+        let id = Uuid::new_v4();
+        let token = lock.new_token(id, in_days(30));
+        assert_eq!(lock.session_id(&with_cookie(&token)), Some(id));
+        assert_eq!(
+            Lock::new("changed", 0).session_id(&with_cookie(&token)),
+            None
+        );
+        assert_eq!(lock.session_id(&HeaderMap::new()), None);
 
-        let (expires, signature) = token.split_once('.').unwrap();
+        let mut parts = token.split('.');
+        let (name, expires, signature) = (
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+        );
         let later = expires.parse::<u64>().unwrap() + 1;
-        assert!(!lock.is_open(&with_cookie(&format!("{later}.{signature}"))));
-        assert!(!lock.is_open(&with_cookie(&format!("{expires}."))));
+        assert_eq!(
+            lock.session_id(&with_cookie(&format!("{name}.{later}.{signature}"))),
+            None
+        );
+        let other = Uuid::new_v4().simple();
+        assert_eq!(
+            lock.session_id(&with_cookie(&format!("{other}.{expires}.{signature}"))),
+            None
+        );
+        assert_eq!(
+            lock.session_id(&with_cookie(&format!("{name}.{expires}."))),
+            None
+        );
+    }
+
+    #[test]
+    fn the_app_can_send_its_token_as_a_bearer() {
+        let lock = Lock::new("right", 0);
+        let id = Uuid::new_v4();
+        let mut headers = HeaderMap::new();
+        let value = format!("Bearer {}", lock.new_token(id, in_days(7)));
+        headers.insert(header::AUTHORIZATION, value.parse().unwrap());
+        assert_eq!(lock.session_id(&headers), Some(id));
     }
 
     #[test]
     fn tokens_do_not_last_forever() {
         let lock = Lock::new("right", 0);
         let opens = |expires: u64| {
-            let expires = expires.to_string();
-            let signature = URL_SAFE_NO_PAD.encode(lock.sign(&expires).finalize().into_bytes());
-            lock.is_open(&with_cookie(&format!("{expires}.{signature}")))
+            lock.session_id(&with_cookie(&lock.new_token(Uuid::new_v4(), expires)))
+                .is_some()
         };
         assert!(opens(seconds_now() + 60));
         assert!(!opens(seconds_now() - 60));
-        assert!(!opens(seconds_now() + 91 * DAY));
+        assert!(!opens(in_days(91)));
     }
 
     #[test]
     fn locking_everyone_ends_all_tokens() {
         let lock = Lock::new("right", 0);
-        let old = lock.new_token(30);
+        let old = lock.new_token(Uuid::new_v4(), in_days(30));
         lock.lock_everyone(1);
-        assert!(!lock.is_open(&with_cookie(&old)));
-        assert!(lock.is_open(&with_cookie(&lock.new_token(30))));
+        assert!(lock.session_id(&with_cookie(&old)).is_none());
+        assert!(
+            lock.session_id(&with_cookie(&lock.new_token(Uuid::new_v4(), in_days(30))))
+                .is_some()
+        );
         // It stays that way after the server starts again.
-        assert!(!Lock::new("right", 1).is_open(&with_cookie(&old)));
+        assert!(
+            Lock::new("right", 1)
+                .session_id(&with_cookie(&old))
+                .is_none()
+        );
     }
 
     #[test]

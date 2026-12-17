@@ -88,6 +88,22 @@ export type ServerInfo = {
   unfinishedUploads: number;
 };
 
+/** A device that was unlocked with the password. Times are in seconds. */
+export type DeviceSession = {
+  id: string;
+  /** "app" is Appy's own Android app, not a browser. */
+  kind: "app" | "phone" | "tablet" | "computer";
+  /** The phone's model for the app, the browser otherwise. */
+  name: string;
+  system: string;
+  appVersion?: string;
+  address?: string;
+  createdAt: number;
+  lastSeen: number;
+  expiresAt: number;
+  current: boolean;
+};
+
 /** Bytes on the server's disk. */
 export type Space = { free: number; total: number };
 

@@ -60,3 +60,17 @@ export function formatUptime(seconds: number) {
   }
   return parts.slice(0, 2).join(", ") || "Less than a minute";
 }
+
+/** "Active now", "5 minutes ago", "3 days ago". The server notes use every 5 minutes. */
+export function formatLastSeen(seconds: number) {
+  const ago = Math.max(0, Date.now() / 1000 - seconds);
+  if (ago < 10 * 60) return "Active now";
+  const units = [
+    ["day", 86_400],
+    ["hour", 3600],
+    ["minute", 60],
+  ] as const;
+  const [name, size] = units.find(([, size]) => ago >= size)!;
+  const count = Math.floor(ago / size);
+  return `${count} ${name}${count === 1 ? "" : "s"} ago`;
+}

@@ -145,6 +145,25 @@ impl Settings {
     }
 }
 
+/// A device that was unlocked with the password. Its token names it, so
+/// it can be locked on its own.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub id: Uuid,
+    pub kind: crate::device::DeviceKind,
+    pub name: String,
+    pub system: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    /// Seconds since 1970, like the times below.
+    pub created_at: u64,
+    pub last_seen: u64,
+    pub expires_at: u64,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NudityResult {

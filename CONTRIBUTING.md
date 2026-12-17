@@ -33,8 +33,8 @@ Both also run on every pull request.
 
 ## Releasing
 
-1. Raise `version` in `package.json` (`npm version minor --no-git-tag-version`)
-   and commit it.
+1. Raise `version` in `package.json` (`npm version minor --no-git-tag-version`),
+   write what changed under that version in `CHANGELOG.md`, and commit both.
 2. Run `npm run release`. It tags the version and pushes the tag.
 
 GitHub then builds `ghcr.io/zruvix/appy` for Intel/AMD and ARM and creates the

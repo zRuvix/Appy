@@ -5,6 +5,7 @@ import { Check } from "reicon-react";
 import { ConfirmModal } from "@/components/modal";
 import { PageHeader } from "@/components/page-parts";
 import { AboutSection } from "@/components/settings/about";
+import { DevicesSection } from "@/components/settings/devices";
 import {
   ChoiceRow,
   Inset,
@@ -298,6 +299,7 @@ export default function SettingsPage() {
           <PeopleSection />
           <StorageSection />
           <SecuritySection />
+          <DevicesSection />
           <ShortcutsSection />
           <AboutSection />
         </>

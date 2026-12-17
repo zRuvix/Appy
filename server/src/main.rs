@@ -9,6 +9,7 @@
 
 mod api;
 mod backup;
+mod device;
 mod error;
 mod files;
 mod info;
