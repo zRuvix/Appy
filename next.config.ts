@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { version } from "./package.json";
 
 const development = process.env.NODE_ENV === "development";
-const server = process.env.APPY_SERVER ?? "http://127.0.0.1:8080";
+const server = process.env.APPY_SERVER ?? "http://127.0.0.1:1017";
 
 const nextConfig: NextConfig = {
   env: {

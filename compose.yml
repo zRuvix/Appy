@@ -1,0 +1,79 @@
+# Builds and runs Appy from this folder. See deploy/HOSTING.md.
+#   docker compose up -d --build
+# COMPOSE_PROFILES in .env picks the web server in front: caddy, nginx or none.
+name: appy
+
+services:
+  appy:
+    build: .
+    image: appy
+    restart: unless-stopped
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
+    ports:
+      # Only this server can reach it, unless APPY_LISTEN says otherwise.
+      - ${APPY_LISTEN:-127.0.0.1:1017}:1017
+    volumes:
+      # Every photo and everything known about it. Back up this folder.
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    # Lets it use the data folder whoever owns it on the server.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+
+  # HTTPS with Caddy, which gets and renews the certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [caddy]
+    restart: unless-stopped
+    depends_on: [appy]
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # HTTPS with Nginx. Get the first certificate before starting it.
+  nginx:
+    image: nginx:alpine
+    profiles: [nginx]
+    restart: unless-stopped
+    depends_on: [appy]
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/appy.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/letsencrypt:ro
+      - acme:/var/www/acme:ro
+    # Reloads every 6 hours to pick up renewed certificates.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - (while sleep 6h; do nginx -s reload; done) & exec /docker-entrypoint.sh nginx -g 'daemon off;'
+
+  # Renews Nginx's certificate when it is close to running out.
+  certbot:
+    image: certbot/certbot
+    profiles: [nginx]
+    restart: unless-stopped
+    volumes:
+      - ./certs:/etc/letsencrypt
+      - acme:/var/www/acme
+    entrypoint:
+      - /bin/sh
+      - -c
+      - trap exit TERM; while :; do certbot renew --quiet --webroot -w /var/www/acme; sleep 12h & wait $${!}; done
+
+volumes:
+  caddy_data:
+  caddy_config:
+  acme:

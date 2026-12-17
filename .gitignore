@@ -45,3 +45,6 @@ next-env.d.ts
 /data/
 /dist/
 /server/target/
+
+# certificates for Nginx in Docker
+/certs/

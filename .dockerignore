@@ -1,0 +1,13 @@
+# Only the source goes into the image, never photos, builds or passwords.
+.git
+.claude
+.next
+node_modules
+out
+dist
+data
+certs
+server/target
+.env*
+*.tsbuildinfo
+next-env.d.ts

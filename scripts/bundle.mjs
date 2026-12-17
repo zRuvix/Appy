@@ -1,5 +1,5 @@
 // Makes dist/appy.tar.gz: everything a Linux server needs to run Appy.
-import { cp, mkdir, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { buildPages } from "./pages.mjs";
 import { root, run } from "./run.mjs";
 import { pack } from "./tar.mjs";
@@ -43,14 +43,24 @@ for (const file of await readdir(media)) {
 
 await cp(`${root}deploy/Dockerfile`, `${bundle}/app/Dockerfile`);
 for (const file of [
-  "compose.yml",
   "Caddyfile",
+  "nginx",
   "env.example",
   "appy.service",
   "HOSTING.md",
 ]) {
-  await cp(`${root}deploy/${file}`, `${bundle}/${file}`);
+  await cp(`${root}deploy/${file}`, `${bundle}/${file}`, { recursive: true });
 }
+// The same compose.yml as in the project, but it builds from the programs in
+// `app` and finds the web server settings next to it.
+const compose = await readFile(`${root}compose.yml`, "utf8");
+await writeFile(
+  `${bundle}/compose.yml`,
+  compose
+    .replace("build: .", "build: ./app")
+    .replaceAll("./deploy/", "./")
+    .replace(/^# Builds and runs Appy from this folder\..*$/m, "# Runs Appy. See HOSTING.md."),
+);
 
 await pack(bundle, "appy", `${root}dist/appy.tar.gz`, (path) =>
   path.startsWith("appy/app/bin/"),

@@ -5,7 +5,7 @@
 //! - `APP_PASSWORD`: opens the app. Required.
 //! - `APPY_DATA`: where photos are kept. `data` by default.
 //! - `APPY_WEB`: the built app. `web` by default.
-//! - `APPY_ADDRESS`: where to listen. `127.0.0.1:8080` by default.
+//! - `APPY_ADDRESS`: where to listen. `127.0.0.1:1017` by default.
 
 mod api;
 mod backup;
@@ -103,9 +103,9 @@ async fn run() -> Result<(), String> {
     if !web.join("index.html").is_file() {
         eprintln!("The app's pages are not in {}.", web.display());
     }
-    let address: SocketAddr = setting("APPY_ADDRESS", "127.0.0.1:8080")
+    let address: SocketAddr = setting("APPY_ADDRESS", "127.0.0.1:1017")
         .parse()
-        .map_err(|_| "APPY_ADDRESS has to look like 127.0.0.1:8080.".to_string())?;
+        .map_err(|_| "APPY_ADDRESS has to look like 127.0.0.1:1017.".to_string())?;
 
     let in_data = |error: io::Error| format!("Cannot use {}: {error}", data.display());
     let store = store::Store::open(data.clone()).map_err(in_data)?;
