@@ -30,8 +30,10 @@ WORKDIR /src/server
 COPY package.json /src/package.json
 COPY server/Cargo.toml server/Cargo.lock server/build.rs ./
 COPY server/src ./src
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/server/target \
+# The amd64 and arm64 builds run at once and share these caches. Locked,
+# they take turns instead of unpacking the same crate together.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/src/server/target,sharing=locked \
     target=$(cat /target) \
  # Another processor's program is linked with Rust's own linker.
  && if [ "$target" != "$(rustc -vV | sed -n 's/^host: //p')" ]; then \
