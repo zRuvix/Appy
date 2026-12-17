@@ -1,78 +1,162 @@
+<div align="center">
+
+<img src="public/icon-192.png" width="96" height="96" alt="Appy">
+
 # Appy
 
-A private photo and video library for phones and desktops. It runs on your own
-server, keeps everything on that server's disk, and one password opens it.
+**Your own private photo and video library.**
+It runs on your server, keeps every file on your disk, and one password opens it.
 
-One small Rust program does all the work. It serves the app, checks the
-password, receives uploads and streams videos. There is no database and no
-other service.
+[![CI](https://github.com/zRuvix/Appy/actions/workflows/ci.yml/badge.svg)](https://github.com/zRuvix/Appy/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
 
-## Put it on your server
+</div>
 
+---
+
+Appy is a photo library for phones and desktops that you host yourself. No
+cloud account, no database, no tracking. One small Rust program serves the app,
+checks the password, receives uploads and streams videos, and your photos stay
+as plain files in one folder you can back up.
+
+## Features
+
+- **Photos and videos** in a fast, justified grid that works on any screen size,
+  with a full-screen viewer and a video player.
+- **Albums, favorites and memories:** photos from this time of year, in earlier years.
+- **People:** finds faces and groups them by person, entirely in your browser.
+- **Sensitive photos** are detected and blurred until you choose to see them.
+- **Details** from each photo: date, camera, lens, exposure and location.
+- **Uploads** that skip duplicates, run three at a time, and can be cancelled
+  and retried.
+- **Trash** that empties itself after 30 days.
+- **One password** for the whole library. Devices stay unlocked for as long as
+  you choose, and repeated wrong guesses are slowed down.
+- **Backup** of everything as one file, from the Settings page.
+- **Installable** as an app on phones and desktops.
+
+Face and nudity detection run on your device in the browser. No photo is ever
+sent anywhere but your own server.
+
+## Quick start with Docker
+
+On a Linux server with Docker and a domain pointing at it:
+
+```sh
+git clone https://github.com/zRuvix/Appy.git
+cd Appy
+cp deploy/env.example .env
+nano .env            # set APP_PASSWORD and DOMAIN
+docker compose up -d --build
 ```
-npm install
-npm run bundle
-```
 
-This makes `dist/appy.tar.gz` for Linux servers with Intel, AMD or ARM.
-[deploy/HOSTING.md](deploy/HOSTING.md) explains the rest, step by step.
+Open `https://` and your domain. Caddy fetches the HTTPS certificate by itself.
+
+Appy listens on port **1017**. In front of it you can use:
+
+| `COMPOSE_PROFILES` | Web server | HTTPS certificate |
+| ------------------ | ---------- | ----------------- |
+| `caddy`            | Caddy, in Docker | automatic |
+| `nginx`            | Nginx, in Docker | Certbot, after one first command |
+| *(empty)*          | your own, pointed at `127.0.0.1:1017` | your own |
+
+[deploy/HOSTING.md](deploy/HOSTING.md) walks through each one, plus backups,
+updates and running without Docker.
+
+## Configuration
+
+| Variable | Meaning | Default |
+| -------- | ------- | ------- |
+| `APP_PASSWORD` | Opens the app. Changing it locks every device. | *required* |
+| `DOMAIN` | The address of the app, for Caddy or Nginx. | |
+| `COMPOSE_PROFILES` | `caddy`, `nginx` or empty. | `caddy` |
+| `APPY_LISTEN` | Where port 1017 is published on the host. | `127.0.0.1:1017` |
+| `APPY_DATA` | Where photos are kept, outside Docker. | `data` |
+| `APPY_ADDRESS` | Where the server listens, outside Docker. | `127.0.0.1:1017` |
 
 ## Run it on your computer
 
-You need Node.js 20 or newer and [Rust](https://rustup.rs).
+You need [Node.js](https://nodejs.org) 20 or newer and [Rust](https://rustup.rs).
 
-1. Copy `.env.example` to `.env.local` and set `APP_PASSWORD`.
-2. Run `npm install`, then `npm run dev`, and open http://localhost:3000.
+```sh
+cp .env.example .env.local   # set APP_PASSWORD
+npm install
+npm run dev
+```
 
-Photos are kept in `data`. To run the finished app instead of the development
-version, use `npm run build` and then `npm start`.
+Open http://localhost:3000. Photos are kept in `data`.
+
+| Command | What it does |
+| ------- | ------------ |
+| `npm run dev` | The server and the app with live reload. |
+| `npm run build` then `npm start` | The finished app, on this computer. |
+| `npm run bundle` | `dist/appy.tar.gz`: ready-built for Linux servers with Intel, AMD or ARM. |
+| `npm run lint` | Checks the app's code. |
+| `npm test` | Runs the server's tests. |
 
 ## How it works
 
-The app is in `app`, `components` and `lib`. Next.js turns it into plain files,
-so nothing of it runs on the server. The server is in `server/src`:
+```
+Browser ── HTTPS ──> Caddy or Nginx ──> Appy (Rust, port 1017) ──> data/
+```
 
-- `main.rs` reads the settings and starts everything.
-- `session.rs` is the lock. A signed cookie opens a device for 30 days. After
-  ten wrong passwords, an address has to wait ten minutes.
-- `api.rs` has the routes and checks what they are sent. Routes in `private`
-  need an unlocked device, so put new routes there.
-- `files.rs` receives uploads and sends photos and videos.
-- `store.rs` keeps the records, and describes the folder layout at its top.
-- `pages.rs` serves the app's own files.
-- `backup.rs` sends the whole library as one file.
-- `info.rs` tells the Settings page about the server.
+Next.js turns the app into plain files at build time, so no JavaScript runs on
+the server. The app is in `app`, `components` and `lib`. The server is in
+`server/src`:
 
-The version is in `package.json`, for the app and the server together.
-
-`npm test` runs the server's tests.
+| File | Job |
+| ---- | --- |
+| `main.rs` | Reads the settings and starts everything. |
+| `session.rs` | The lock. A signed cookie opens a device for up to 30 days. After ten wrong passwords, an address waits ten minutes. |
+| `api.rs` | The routes, and checks on what they are sent. Routes in `private` need an unlocked device. |
+| `files.rs` | Receives uploads and sends photos and videos. |
+| `store.rs` | Keeps the records. Its top describes the folder layout. |
+| `pages.rs` | Serves the app's own files. |
+| `backup.rs` | Sends the whole library as one file. |
+| `info.rs` | Tells the Settings page about the server. |
 
 In the browser:
 
-- **Settings:** choices for every device are in `Settings` in `lib/types.ts` and
-  `server/src/model.rs`. Choices for one device are in `lib/preferences.ts`.
-- **Metadata:** `lib/metadata.ts` reads the date, camera, lens, exposure and
-  location before the upload.
-- **Uploads:** `lib/uploads.ts` runs three at a time, makes a thumbnail and a
-  preview, skips files already in the library, and can cancel and retry.
-- **People:** `lib/face-scanner.ts` finds faces in a background worker, with
-  models from `public/face-models`. `lib/face-groups.ts` decides who is who.
-  Each photo is only scanned once. "Delete face data" on the Settings page
-  erases all of it.
-- **Nudity:** `lib/nudity.ts` runs two models in a background worker. A quick one
-  ([Marqo's, exported by ICIJ](https://huggingface.co/ICIJ/nsfw-image-detection-384-onnx),
-  Apache 2.0) checks every photo before it is added. A careful one
-  ([Freepik's](https://huggingface.co/doppeltilde/nsfw_image_detector-ONNX), MIT)
-  decides about suspicious photos. `lib/sensitive.ts` decides what to blur.
-  When you update `onnxruntime-web`, copy `ort-wasm-simd-threaded.wasm` and
-  `ort-wasm-simd-threaded.asyncify.wasm` to `public/nudity-model` again.
-- **Trash:** the server deletes items for good after 30 days.
+- **Settings** for every device are in `lib/types.ts` and
+  `server/src/model.rs`; settings for one device are in `lib/preferences.ts`.
+- **Metadata:** `lib/metadata.ts` reads date, camera and location before upload.
+- **Uploads:** `lib/uploads.ts` makes a thumbnail and a preview of each file.
+- **People:** `lib/face-scanner.ts` finds faces in a background worker, and
+  `lib/face-groups.ts` decides who is who. Each photo is scanned once.
+- **Nudity:** `lib/nudity.ts` runs a quick model on every photo and a careful
+  one on suspicious photos. `lib/sensitive.ts` decides what to blur.
 
-Photos in formats the browser cannot read, such as HEIC in Chrome, are stored
-in full but have no thumbnail.
+The version in `package.json` is shared by the app and the server. Colours and
+corner sizes are in `app/globals.css`, and all text uses the Nunito font.
 
-## Look
+### Your photos on disk
 
-Colours and corner sizes are in `app/globals.css`. Icons come from Reicon:
-`<Heart weight="Filled" />`. All text uses the Nunito font, set
-in `app/layout.tsx`.
+Each photo has its own folder in `data` with the untouched original, its small
+versions, and a `photo.json` with what Appy knows about it. Nothing is locked
+into a format only Appy can read.
+
+## Known limits
+
+- Photos in formats the browser cannot read, such as HEIC in Chrome, are stored
+  in full but have no thumbnail.
+- Appy is built for one person or one household: there is one password, not
+  separate accounts.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md),
+and report security problems as [SECURITY.md](SECURITY.md) describes.
+
+## Credits
+
+- Face detection: [face-api](https://github.com/vladmandic/face-api) by
+  Vladimir Mandic (MIT).
+- Nudity detection: [Marqo's model, exported by ICIJ](https://huggingface.co/ICIJ/nsfw-image-detection-384-onnx)
+  (Apache 2.0) and [Freepik's model](https://huggingface.co/doppeltilde/nsfw_image_detector-ONNX)
+  (MIT), run with [ONNX Runtime Web](https://onnxruntime.ai).
+- Icons: [Reicon](https://www.npmjs.com/package/reicon-react).
+
+## License
+
+[MIT](LICENSE). The bundled models keep their own licenses, listed above.

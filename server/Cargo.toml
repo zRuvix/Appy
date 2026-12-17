@@ -3,6 +3,7 @@ name = "appy"
 version = "0.1.0"
 edition = "2024"
 description = "Private photo library that keeps everything on your own server."
+license = "MIT"
 publish = false
 
 # Only pure Rust crates, so it builds for Linux from any computer.
