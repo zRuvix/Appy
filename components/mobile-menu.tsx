@@ -13,7 +13,7 @@ import {
 import { Settings2, Upload } from "reicon-react";
 import { usePeople } from "@/lib/faces-store";
 import { countItems, formatBytes } from "@/lib/format";
-import { library } from "@/lib/library-store";
+import { inPhotos, library } from "@/lib/library-store";
 import { isFirstTime, prefersCalm } from "@/lib/preferences";
 import { fileUrl } from "@/lib/request";
 import { useIsSensitive } from "@/lib/sensitive";
@@ -179,7 +179,7 @@ function Menu({ onPick }: { onPick: () => void }) {
 
   const kept = photos.filter((photo) => !photo.trashedAt);
   const counts: Record<string, string | number> = {
-    "/": kept.filter((photo) => !photo.folderId).length,
+    "/": kept.filter(inPhotos(folders)).length,
     "/albums": albums.length,
     "/folders": folders.length,
     "/people": people,

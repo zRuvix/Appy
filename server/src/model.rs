@@ -102,8 +102,24 @@ pub struct Album {
     pub created_at: String,
 }
 
-/// A folder has a name like an album, but its photos live only inside it.
-pub type Folder = Album;
+/// A folder has a name like an album, but its photos live inside it, and
+/// stay out of Photos unless the folder says to show them there.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    pub id: Uuid,
+    pub name: String,
+    pub created_at: String,
+    #[serde(default)]
+    pub show_in_photos: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FolderChange {
+    pub name: Option<String>,
+    pub show_in_photos: Option<bool>,
+}
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -378,6 +394,15 @@ mod tests {
     fn old_settings_files_still_work() {
         let settings: Settings = serde_json::from_str(r#"{"blurNudity":false}"#).unwrap();
         assert!(!settings.blur_nudity && settings.trash_days == 30);
+    }
+
+    #[test]
+    fn older_folders_stay_out_of_photos() {
+        let folder: Folder = serde_json::from_value(json!({
+            "id": Uuid::new_v4(), "name": "Receipts", "createdAt": "2026-12-18T00:00:00Z"
+        }))
+        .unwrap();
+        assert!(!folder.show_in_photos);
     }
 
     #[test]

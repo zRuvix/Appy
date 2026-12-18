@@ -3,6 +3,14 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
+## Unreleased
+
+### Added
+
+- **Folder settings**, from the button at the top right of a folder: choose
+  whether its photos also show in Photos and Memories, rename it or delete
+  it. Folders keep their photos out of Photos until this is turned on.
+
 ## 0.7.0
 
 ### Added

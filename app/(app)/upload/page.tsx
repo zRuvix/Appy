@@ -244,7 +244,7 @@ export default function UploadPage() {
                 </optgroup>
               )}
               {folders.length > 0 && (
-                <optgroup label="Folders, kept out of Photos">
+                <optgroup label="Folders">
                   {folders.map((folder) => (
                     <option key={folder.id} value={`folder=${folder.id}`}>
                       {folder.name}

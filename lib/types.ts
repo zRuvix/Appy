@@ -46,8 +46,12 @@ export type Photo = {
 };
 
 export type Album = { id: string; name: string; createdAt: string };
-/** Named like an album, but its photos live only inside it. */
-export type Folder = Album;
+/** Named like an album, but its photos live inside it. */
+export type Folder = Album & {
+  /** Its photos also show in Photos. Off keeps them only in the folder. */
+  showInPhotos: boolean;
+};
+export type FolderChange = Partial<Pick<Folder, "name" | "showInPhotos">>;
 
 export type NudityResult = {
   id: string;

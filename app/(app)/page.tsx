@@ -10,7 +10,7 @@ import { Segments } from "@/components/segments";
 import { TileSizeControl } from "@/components/tile-size-control";
 import { useNamesByPhoto, usePeople } from "@/lib/faces-store";
 import { formatMonth } from "@/lib/format";
-import { library } from "@/lib/library-store";
+import { inPhotos, library } from "@/lib/library-store";
 import {
   camerasIn,
   countFilters,
@@ -45,11 +45,11 @@ function matches(photo: Photo, people: string, words: string[]) {
 }
 
 export default function PhotosPage() {
-  const { photos: everything, settings } = useStore(library);
-  // Photos in folders live only there.
+  const { photos: everything, folders, settings } = useStore(library);
+  // Photos in folders live only there, unless the folder shows them here.
   const photos = useMemo(
-    () => everything.filter((photo) => !photo.folderId),
-    [everything],
+    () => everything.filter(inPhotos(folders)),
+    [everything, folders],
   );
   const names = useNamesByPhoto();
   const [search, setSearch] = useState("");
@@ -164,7 +164,7 @@ export default function PhotosPage() {
           ) : everything.some((photo) => !photo.trashedAt) ? (
             <EmptyState
               title="Everything is in folders"
-              text="Photos in folders stay out of Photos. Open Folders to see them."
+              text="Open Folders to see them, or turn on Show in Photos in a folder's settings."
             />
           ) : (
             <EmptyState

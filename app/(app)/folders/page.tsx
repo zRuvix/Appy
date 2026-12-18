@@ -56,7 +56,10 @@ function FolderCard({ folder, photos }: { folder: Folder; photos: Photo[] }) {
           </div>
         </div>
         <p className="truncate text-lg font-semibold">{folder.name}</p>
-        <p className="text-muted">{countItems(photos.length)}</p>
+        <p className="text-muted">
+          {countItems(photos.length)}
+          {folder.showInPhotos && " · In Photos"}
+        </p>
       </Link>
     </motion.div>
   );
@@ -93,7 +96,7 @@ export default function FoldersPage() {
       {status === "ready" && folders.length === 0 && (
         <EmptyState
           title="No folders yet"
-          text="Photos you upload into a folder live only there, and stay out of Photos."
+          text="Photos you upload into a folder live there, and stay out of Photos unless you choose to show them."
         />
       )}
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   type Album,
   type Folder,
+  type FolderChange,
   type Library,
   type NudityResult,
   type Photo,
@@ -226,6 +227,31 @@ export async function renameFolder(id: string, name: string) {
       .map((item) => (item.id === id ? folder : item))
       .sort(byName),
   }));
+}
+
+/** Shows the change at once, then saves it. */
+export async function changeFolder(id: string, change: FolderChange) {
+  changesMade += 1;
+  library.set((state) => ({
+    ...state,
+    folders: state.folders.map((item) =>
+      item.id === id ? { ...item, ...change } : item,
+    ),
+  }));
+  try {
+    await request(`/api/folders/${id}`, "PATCH", change);
+  } catch (error) {
+    showToast((error as Error).message);
+    await loadLibrary();
+  }
+}
+
+/** Whether a photo shows in Photos: it is in no folder, or in one that shows it. */
+export function inPhotos(folders: Folder[]) {
+  const shown = new Set(
+    folders.filter((folder) => folder.showInPhotos).map((folder) => folder.id),
+  );
+  return (photo: Photo) => !photo.folderId || shown.has(photo.folderId);
 }
 
 /** Deletes the folder only. Its photos go back to Photos. */

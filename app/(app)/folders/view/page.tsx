@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, Edit, Trash, Upload } from "reicon-react";
+import { ArrowLeft, Settings2, Upload } from "reicon-react";
+import { FolderSettings } from "@/components/folder-settings";
 import { Gallery } from "@/components/gallery";
-import {
-  ConfirmModal,
-  NameModal,
-  primaryButton,
-  quietButton,
-} from "@/components/modal";
+import { primaryButton, quietButton } from "@/components/modal";
 import { centered, PageHeader } from "@/components/page-parts";
-import { deleteFolder, library, renameFolder } from "@/lib/library-store";
+import { deleteFolder, library } from "@/lib/library-store";
 import { useStore } from "@/lib/store";
 import { showToast } from "@/lib/toasts";
 import { addUploads, totalProgress, uploads } from "@/lib/uploads";
@@ -25,7 +21,7 @@ export default function FolderPage() {
   const router = useRouter();
   const { photos, folders, status } = useStore(library);
   const list = useStore(uploads);
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const folder = folders.find((item) => item.id === id);
@@ -76,24 +72,18 @@ export default function FolderPage() {
             </button>
             <button
               type="button"
-              aria-label="Rename folder"
-              title="Rename folder"
-              onClick={() => setDialog("rename")}
+              aria-label="Folder settings"
+              title="Folder settings"
+              onClick={() => setSettingsOpen(true)}
               className={iconButton}
             >
-              <Edit size={22} weight="Filled" aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Delete folder"
-              title="Delete folder"
-              onClick={() => setDialog("delete")}
-              className={iconButton}
-            >
-              <Trash size={22} weight="Filled" aria-hidden />
+              <Settings2 size={22} weight="Filled" aria-hidden />
             </button>
           </div>
         </PageHeader>
+      )}
+      {folder?.showInPhotos && (
+        <p className="mt-1 text-muted">Also shown in Photos</p>
       )}
       <input
         ref={input}
@@ -117,8 +107,10 @@ export default function FolderPage() {
             <div className={centered}>
               <h2 className="text-2xl font-bold">This folder is empty</h2>
               <p className="mt-2 max-w-md text-lg text-balance text-muted">
-                Upload photos here, or drop them on this page. They stay out
-                of Photos.
+                Upload photos here, or drop them on this page.
+                {folder?.showInPhotos
+                  ? " They also show in Photos."
+                  : " They stay out of Photos."}
               </p>
               <button
                 type="button"
@@ -131,23 +123,11 @@ export default function FolderPage() {
           )
         }
       />
-      {folder && dialog === "rename" && (
-        <NameModal
-          title="Rename folder"
-          label="Folder name"
-          initialName={folder.name}
-          saveLabel="Save name"
-          onSave={(name) => renameFolder(id, name)}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {folder && dialog === "delete" && (
-        <ConfirmModal
-          title={`Delete ${folder.name}?`}
-          text="Only the folder is deleted. Its photos go back to Photos."
-          confirmLabel="Delete folder"
-          onConfirm={() => void remove()}
-          onClose={() => setDialog(null)}
+      {folder && settingsOpen && (
+        <FolderSettings
+          folder={folder}
+          onDelete={() => void remove()}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
     </>

@@ -50,7 +50,7 @@ export function FolderPicker({
   return (
     <Modal title="Move to folder" onClose={onClose}>
       <p className="-mt-1 mb-3 text-muted">
-        Photos in a folder stay out of Photos.
+        Photos in a folder stay out of Photos, unless its settings show them.
       </p>
       <div className="-mx-3 max-h-80 overflow-y-auto">
         <button type="button" onClick={() => setNaming(true)} className={row}>

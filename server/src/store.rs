@@ -530,19 +530,23 @@ impl Store {
                 id: Uuid::new_v4(),
                 name,
                 created_at: now(),
+                show_in_photos: false,
             };
             folders.push(folder.clone());
             Ok(folder)
         })
     }
 
-    pub fn rename_folder(&self, id: Uuid, name: String) -> Result<Folder> {
+    pub fn change_folder(&self, id: Uuid, change: FolderChange) -> Result<Folder> {
         self.edit_folders(|folders| {
             let folder = folders
                 .iter_mut()
                 .find(|folder| folder.id == id)
                 .ok_or_else(|| AppError::not_found("That folder no longer exists."))?;
-            folder.name = name;
+            if let Some(name) = change.name {
+                folder.name = name;
+            }
+            folder.show_in_photos = change.show_in_photos.unwrap_or(folder.show_in_photos);
             Ok(folder.clone())
         })
     }

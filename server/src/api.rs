@@ -41,7 +41,7 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/albums", post(create_album))
         .route("/albums/{id}", patch(rename_album).delete(delete_album))
         .route("/folders", post(create_folder))
-        .route("/folders/{id}", patch(rename_folder).delete(delete_folder))
+        .route("/folders/{id}", patch(change_folder).delete(delete_folder))
         .route("/settings", patch(change_settings))
         .route("/nudity", post(save_nudity))
         .route(
@@ -339,13 +339,16 @@ async fn create_folder(
     Ok((StatusCode::CREATED, Json(folder)))
 }
 
-async fn rename_folder(
+/// Renames a folder, or chooses whether its photos show in Photos.
+async fn change_folder(
     State(app): AppState,
     Path(id): Path<Uuid>,
-    Body(Name { name }): Body<Name>,
+    Body(mut change): Body<FolderChange>,
 ) -> Result<Json<Folder>> {
-    let name = album_name(&name)?;
-    let folder = with_store(&app, move |store| store.rename_folder(id, name)).await?;
+    if let Some(name) = &change.name {
+        change.name = Some(album_name(name)?);
+    }
+    let folder = with_store(&app, move |store| store.change_folder(id, change)).await?;
     Ok(Json(folder))
 }
 
