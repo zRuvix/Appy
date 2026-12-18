@@ -3,6 +3,14 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
+## 0.8.1
+
+### Changed
+
+- Folders open under the pointer: the front tips toward you and the photos
+  inside rise out and fan, instead of the card lifting. Folders now look
+  like folders, with a tab, a back and a front, at rest too.
+
 ## 0.8.0
 
 ### Added

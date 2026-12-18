@@ -15,45 +15,88 @@ import { useIsSensitive } from "@/lib/sensitive";
 import { useStore } from "@/lib/store";
 import type { Folder, Photo } from "@/lib/types";
 
-/** A folder with its four newest photos showing through. */
+// The newest photos sit tucked inside, peeking over the front. Under the
+// pointer the front tips open toward you and the photos rise out and fan.
+const PAPERS = [
+  {
+    rest: { x: "0%", y: "6%", rotate: 0 },
+    open: { x: "0%", y: "-30%", rotate: -3 },
+  },
+  {
+    rest: { x: "4%", y: "3%", rotate: 4 },
+    open: { x: "24%", y: "-16%", rotate: 13 },
+  },
+  {
+    rest: { x: "-4%", y: "1%", rotate: -5 },
+    open: { x: "-24%", y: "-14%", rotate: -15 },
+  },
+];
+
+const FLAP = {
+  rest: { rotateX: 0 },
+  open: { rotateX: -38 },
+};
+
+const spring = { type: "spring", stiffness: 260, damping: 18 } as const;
+
 function FolderCard({ folder, photos }: { folder: Folder; photos: Photo[] }) {
   const isSensitive = useIsSensitive();
-  const covers = photos.filter((photo) => photo.hasThumb).slice(0, 4);
+  const papers = photos
+    .filter((photo) => photo.hasThumb)
+    .slice(0, PAPERS.length);
   return (
     <motion.div
-      whileHover={{ y: -4 }}
-      transition={{ type: "spring", stiffness: 420, damping: 24 }}
+      initial="rest"
+      animate="rest"
+      whileHover="open"
+      whileFocus="open"
     >
       <Link
         href={`/folders/view?id=${folder.id}`}
         className="block rounded-panel"
       >
-        <div className="relative mb-3 aspect-square">
-          {/* The tab on top makes it read as a folder. */}
-          <span className="absolute top-0 left-0 h-6 w-2/5 rounded-t-control bg-raised" />
-          <div className="absolute inset-x-0 top-4 bottom-0 grid grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-panel rounded-tl-none bg-raised p-2">
-            {covers.length === 0 && (
-              <span className="col-span-2 row-span-2 grid place-items-center text-muted">
-                <FolderIcon size={40} weight="Filled" aria-hidden />
-              </span>
+        <div className="relative mb-3 aspect-square perspective-[700px]">
+          {/* The back, with its tab. */}
+          <span className="absolute top-[6%] left-0 h-[12%] w-2/5 rounded-t-control bg-foreground/12" />
+          <span className="absolute inset-x-0 top-[14%] bottom-0 rounded-panel rounded-tl-none bg-foreground/12" />
+
+          {papers.map((photo, index) => (
+            <motion.div
+              key={photo.id}
+              variants={PAPERS[index]}
+              transition={{ ...spring, delay: index * 0.04 }}
+              style={{
+                zIndex: PAPERS.length - index,
+                backgroundColor: photo.color,
+              }}
+              className="absolute inset-x-[14%] top-[22%] bottom-[16%] origin-bottom overflow-hidden rounded-tile shadow-md"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- private file */}
+              <img
+                src={fileUrl(photo.id, "thumb")}
+                alt=""
+                draggable={false}
+                className={`size-full object-cover ${isSensitive(photo) ? blurredImage : ""}`}
+              />
+              {isSensitive(photo) && <BlurMark />}
+            </motion.div>
+          ))}
+
+          {/* The front, hinged at the bottom. */}
+          <motion.div
+            variants={FLAP}
+            transition={spring}
+            className="absolute inset-x-0 bottom-0 z-10 grid h-[60%] origin-bottom place-items-end justify-start rounded-panel bg-[color-mix(in_oklab,var(--raised),var(--foreground)_9%)] p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_-6px_16px_-8px_rgb(0_0_0/0.35)] transform-3d"
+          >
+            {papers.length === 0 && (
+              <FolderIcon
+                size={28}
+                weight="Filled"
+                aria-hidden
+                className="text-muted"
+              />
             )}
-            {covers.map((photo) => (
-              <div
-                key={photo.id}
-                style={{ backgroundColor: photo.color }}
-                className={`relative overflow-hidden rounded-tile ${covers.length === 1 ? "col-span-2 row-span-2" : covers.length === 2 ? "row-span-2" : ""}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- private file */}
-                <img
-                  src={fileUrl(photo.id, "thumb")}
-                  alt=""
-                  draggable={false}
-                  className={`size-full object-cover ${isSensitive(photo) ? blurredImage : ""}`}
-                />
-                {isSensitive(photo) && <BlurMark />}
-              </div>
-            ))}
-          </div>
+          </motion.div>
         </div>
         <p className="truncate text-lg font-semibold">{folder.name}</p>
         <p className="text-muted">
@@ -99,7 +142,7 @@ export default function FoldersPage() {
           text="Photos you upload into a folder live there, and stay out of Photos unless you choose to show them."
         />
       )}
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="isolate mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {folders.map((folder) => (
           <FolderCard
             key={folder.id}
