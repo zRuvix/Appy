@@ -1,3 +1,4 @@
+import { looksLike, type ColorName } from "./colors";
 import type { Photo } from "./types";
 
 /** Narrows the photos besides the words typed in the search box. */
@@ -11,6 +12,8 @@ export type Filters = {
   camera: string;
   location: "any" | "with" | "without";
   favorites: boolean;
+  /** Its average colour reads as this. */
+  color: ColorName | "";
 };
 
 export const NO_FILTERS: Filters = {
@@ -20,6 +23,7 @@ export const NO_FILTERS: Filters = {
   camera: "",
   location: "any",
   favorites: false,
+  color: "",
 };
 
 /** How many filters are on, for the badge on the Filters button. */
@@ -28,7 +32,8 @@ export const countFilters = (filters: Filters) =>
   Number(Boolean(filters.from || filters.to)) +
   Number(Boolean(filters.camera)) +
   Number(filters.location !== "any") +
-  Number(filters.favorites);
+  Number(filters.favorites) +
+  Number(Boolean(filters.color));
 
 export const hasLocation = (photo: Photo) =>
   photo.details.latitude !== undefined && photo.details.longitude !== undefined;
@@ -48,6 +53,7 @@ export function passes(
   if (filters.to && day > filters.to) return false;
   if (filters.camera && photo.details.camera !== filters.camera) return false;
   if (filters.favorites && !photo.favorite) return false;
+  if (filters.color && !looksLike(photo.color, filters.color)) return false;
   if (filters.location !== "any") {
     if (hasLocation(photo) !== (filters.location === "with")) return false;
   }

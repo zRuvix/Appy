@@ -3,6 +3,18 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
+## 0.9.0
+
+### Added
+
+- **Year in colour**: a new page where every day of the year is a small
+  square painted with the colours of that day's photos. The days bloom in
+  one after another, a ribbon sweeps through the year's colours, and the
+  page says what colour the year mostly was. Hover a day to see its first
+  photo, and click it to open that day.
+- **Search by colour**: colour swatches in the Photos filters, and colour
+  words such as "blue" or "orange" in the search box.
+
 ## 0.8.1
 
 ### Changed

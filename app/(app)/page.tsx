@@ -9,6 +9,7 @@ import { FiltersButton, FiltersPanel } from "@/components/search-filters";
 import { Segments } from "@/components/segments";
 import { TileSizeControl } from "@/components/tile-size-control";
 import { useNamesByPhoto, usePeople } from "@/lib/faces-store";
+import { COLORS, looksLike } from "@/lib/colors";
 import { formatMonth } from "@/lib/format";
 import { inPhotos, library } from "@/lib/library-store";
 import {
@@ -38,6 +39,9 @@ function matches(photo: Photo, people: string, words: string[]) {
     photo.details.camera,
     photo.details.lens,
     formatMonth(photo.takenAt),
+    ...COLORS.filter((color) => looksLike(photo.color, color.name)).map(
+      (color) => `${color.name} ${color.label}`,
+    ),
   ]
     .join(" ")
     .toLowerCase();
@@ -102,7 +106,7 @@ export default function PhotosPage() {
           <span className="sr-only">Search photos</span>
           <input
             type="search"
-            placeholder="Month, person or caption"
+            placeholder="Month, person, colour or caption"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"

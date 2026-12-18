@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Filter, Heart } from "reicon-react";
+import { COLORS } from "@/lib/colors";
 import { toSummary, type PersonGroup } from "@/lib/faces-store";
 import { countFilters, NO_FILTERS, type Filters } from "@/lib/search";
 import { FaceCrop } from "./face-crop";
@@ -103,6 +104,42 @@ export function FiltersPanel({
                 </div>
               </section>
             )}
+
+            <section>
+              <h2 className={heading}>Colour</h2>
+              <div className="flex flex-wrap gap-2">
+                {COLORS.map((color) => {
+                  const on = filters.color === color.name;
+                  return (
+                    <motion.button
+                      key={color.name}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={color.label}
+                      title={color.label}
+                      onClick={() => set({ color: on ? "" : color.name })}
+                      whileTap={{ scale: 0.85 }}
+                      animate={{ rotate: on ? 45 : 0 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 500,
+                        damping: 18,
+                      }}
+                      style={{ backgroundColor: color.swatch }}
+                      className={`relative size-10 rounded-control ring-offset-2 ring-offset-raised transition-shadow ${on ? "ring-2 ring-foreground" : "ring-1 ring-foreground/15 hover:ring-foreground/40"}`}
+                    >
+                      {on && (
+                        <motion.span
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          className="absolute inset-3 rounded-md bg-white/85 mix-blend-overlay"
+                        />
+                      )}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </section>
 
             <section>
               <h2 className={heading}>Taken</h2>
