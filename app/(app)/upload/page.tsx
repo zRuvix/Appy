@@ -192,14 +192,24 @@ const Print = memo(function Print({ upload }: { upload: Upload }) {
 });
 
 export default function UploadPage() {
-  const { albums } = useStore(library);
+  const { albums, folders } = useStore(library);
   const list = useStore(uploads);
   const input = useRef<HTMLInputElement>(null);
 
-  const requested = useSearchParams().get("album");
+  const query = useSearchParams();
+  const requested = query.get("album");
   const albumId = albums.some((album) => album.id === requested)
     ? requested
     : null;
+  const wanted = query.get("folder");
+  const folderId = folders.some((folder) => folder.id === wanted)
+    ? wanted
+    : null;
+  const target = albumId
+    ? `album=${albumId}`
+    : folderId
+      ? `folder=${folderId}`
+      : "";
 
   const progress = totalProgress(list);
   const finished = list.filter((upload) => !isActive(upload)).length;
@@ -207,28 +217,41 @@ export default function UploadPage() {
   return (
     <>
       <PageHeader title="Upload">
-        {albums.length > 0 && (
+        {albums.length + folders.length > 0 && (
           <label className="flex items-center gap-2">
             <span className="text-muted">Add to</span>
             <select
-              value={albumId ?? ""}
+              value={target}
               onChange={(event) =>
                 window.history.replaceState(
                   null,
                   "",
                   event.target.value
-                    ? `/upload?album=${event.target.value}`
+                    ? `/upload?${event.target.value}`
                     : "/upload",
                 )
               }
               className="h-11 max-w-48 rounded-control bg-raised px-3 text-base"
             >
               <option value="">Library only</option>
-              {albums.map((album) => (
-                <option key={album.id} value={album.id}>
-                  {album.name}
-                </option>
-              ))}
+              {albums.length > 0 && (
+                <optgroup label="Albums">
+                  {albums.map((album) => (
+                    <option key={album.id} value={`album=${album.id}`}>
+                      {album.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {folders.length > 0 && (
+                <optgroup label="Folders, kept out of Photos">
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={`folder=${folder.id}`}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
         )}
@@ -242,7 +265,7 @@ export default function UploadPage() {
         aria-label="Photos and videos"
         className="hidden"
         onChange={(event) => {
-          addUploads(event.target.files ?? [], albumId);
+          addUploads(event.target.files ?? [], { albumId, folderId });
           // Lets the same file be chosen again.
           event.target.value = "";
         }}
@@ -310,10 +333,20 @@ export default function UploadPage() {
                   Clear finished
                 </button>
                 <Link
-                  href={albumId ? `/albums/view?id=${albumId}` : "/"}
+                  href={
+                    albumId
+                      ? `/albums/view?id=${albumId}`
+                      : folderId
+                        ? `/folders/view?id=${folderId}`
+                        : "/"
+                  }
                   className={quietButton}
                 >
-                  {albumId ? "View album" : "View photos"}
+                  {albumId
+                    ? "View album"
+                    : folderId
+                      ? "View folder"
+                      : "View photos"}
                 </Link>
               </>
             )}

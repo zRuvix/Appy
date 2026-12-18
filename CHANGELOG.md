@@ -3,6 +3,16 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
+## Unreleased
+
+### Added
+
+- **Folders**: upload straight into a folder from its page, by its button or
+  by dropping files on it, or pick a folder on the Upload page. Photos in a
+  folder live only there and stay out of Photos and Memories, without a PIN
+  like Hidden. Selected photos can be moved into a folder or back to Photos,
+  and deleting a folder sends its photos back to Photos.
+
 ## 0.6.0
 
 ### Added

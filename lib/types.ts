@@ -41,9 +41,13 @@ export type Photo = {
   blur?: boolean;
   /** In Hidden, behind its PIN. The library never holds these. */
   hidden?: boolean;
+  /** The folder it lives in. Photos in a folder stay out of Photos. */
+  folderId?: string;
 };
 
 export type Album = { id: string; name: string; createdAt: string };
+/** Named like an album, but its photos live only inside it. */
+export type Folder = Album;
 
 export type NudityResult = {
   id: string;
@@ -112,6 +116,7 @@ export type Space = { free: number; total: number };
 export type Library = {
   photos: Photo[];
   albums: Album[];
+  folders: Folder[];
   settings: Settings;
   space: Space | null;
 };
@@ -126,6 +131,8 @@ export type PhotoChange = {
   removeAlbum?: string;
   /** Moves into Hidden, or back out of it. */
   hidden?: boolean;
+  /** Moves into a folder, or back to Photos with null. */
+  folderId?: string | null;
 };
 
 export type FileVariant = "original" | "preview" | "thumb";

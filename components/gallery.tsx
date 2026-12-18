@@ -188,18 +188,26 @@ function useSelection(photos: Photo[]) {
   return { picked, selected, selecting, toggle, toggleAll, clear };
 }
 
-export type GalleryMode = "library" | "album" | "person" | "trash" | "hidden";
+export type GalleryMode =
+  | "library"
+  | "album"
+  | "folder"
+  | "person"
+  | "trash"
+  | "hidden";
 
 export function Gallery({
   photos,
   mode = "library",
   albumId,
+  folderId,
   onRemove,
   empty,
 }: {
   photos: Photo[];
   mode?: GalleryMode;
   albumId?: string;
+  folderId?: string;
   /** Takes photos out of this person. */
   onRemove?: (ids: string[]) => void;
   empty: React.ReactNode;
@@ -289,6 +297,7 @@ export function Gallery({
             selected={selected}
             mode={mode}
             albumId={albumId}
+            folderId={folderId}
             onRemove={onRemove}
             onClear={clear}
           />

@@ -1,6 +1,7 @@
 import {
   Album,
   EyeSlash,
+  Folder,
   Gallery,
   Heart,
   Trash,
@@ -13,6 +14,7 @@ import { useStore } from "@/lib/store";
 export const PAGES = [
   { href: "/", label: "Photos", Icon: Gallery },
   { href: "/albums", label: "Albums", Icon: Album },
+  { href: "/folders", label: "Folders", Icon: Folder },
   { href: "/people", label: "People", Icon: Users },
   { href: "/upload", label: "Upload", Icon: Upload },
   { href: "/favorites", label: "Favorites", Icon: Heart },

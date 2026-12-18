@@ -5,7 +5,7 @@
 //! photos/<id>/photo.json               what is known about the photo
 //! photos/<id>/faces.json               the faces in it, once scanned
 //! uploads/<id>/                        uploads that are not finished
-//! albums.json, people.json, settings.json
+//! albums.json, folders.json, people.json, settings.json
 //! locks.json                           how often every device was locked
 //! sessions.json                        the devices that are unlocked now
 //! hidden.json                          the Hidden PIN, hashed
@@ -46,6 +46,7 @@ struct Records {
     photos: HashMap<Uuid, Photo>,
     faces: HashMap<Uuid, Vec<Face>>,
     albums: Vec<Album>,
+    folders: Vec<Folder>,
     people: People,
     settings: Settings,
     locks: u64,
@@ -121,6 +122,7 @@ impl Store {
 
         let mut records = Records {
             albums: read_json(&root.join("albums.json"))?.unwrap_or_default(),
+            folders: read_json(&root.join("folders.json"))?.unwrap_or_default(),
             people: read_json(&root.join("people.json"))?.unwrap_or_default(),
             settings: read_json(&root.join("settings.json"))?.unwrap_or_default(),
             locks: read_json(&root.join("locks.json"))?.unwrap_or_default(),
@@ -215,14 +217,17 @@ impl Store {
             .cloned()
             .collect();
         let mut albums = records.albums.clone();
+        let mut folders = records.folders.clone();
         let settings = records.settings.clone();
         drop(records);
 
         photos.sort_by(|a, b| b.taken_at.cmp(&a.taken_at).then(a.id.cmp(&b.id)));
         albums.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        folders.sort_by_key(|folder| folder.name.to_lowercase());
         Library {
             photos,
             albums,
+            folders,
             settings,
             space,
         }
@@ -325,6 +330,8 @@ impl Store {
         photo.favorite = false;
         photo.trashed_at = None;
         photo.hidden = false;
+        // The folder can be deleted on another device during the upload.
+        photo.folder_id = photo.folder_id.filter(|id| self.has_folder(*id));
         write_json(&folder.join("photo.json"), &photo)?;
         fs::remove_file(folder.join("plan.json"))?;
         fs::rename(&folder, self.photo_folder(photo.id))?;
@@ -356,6 +363,11 @@ impl Store {
     }
 
     pub fn change_photos(&self, ids: Vec<Uuid>, change: &PhotoChange) -> Result<Vec<Photo>> {
+        if let Some(Some(folder)) = change.folder_id
+            && !self.has_folder(folder)
+        {
+            return Err(AppError::not_found("That folder no longer exists."));
+        }
         self.edit_photos(ids, |photo| {
             photo.favorite = change.favorite.unwrap_or(photo.favorite);
             if let Some(caption) = &change.caption {
@@ -367,6 +379,7 @@ impl Store {
                 .retain(|id| Some(*id) != change.add_album && Some(*id) != change.remove_album);
             photo.album_ids.extend(change.add_album);
             photo.hidden = change.hidden.unwrap_or(photo.hidden);
+            photo.folder_id = change.folder_id.unwrap_or(photo.folder_id);
             match change.trashed {
                 Some(true) if photo.trashed_at.is_none() => photo.trashed_at = Some(now()),
                 Some(false) => photo.trashed_at = None,
@@ -494,6 +507,61 @@ impl Store {
             albums.retain(|album| album.id != id);
             Ok(())
         })
+    }
+
+    // ---- Folders ----
+
+    fn has_folder(&self, id: Uuid) -> bool {
+        self.read().folders.iter().any(|folder| folder.id == id)
+    }
+
+    fn edit_folders<T>(&self, edit: impl FnOnce(&mut Vec<Folder>) -> Result<T>) -> Result<T> {
+        let _change = self.change();
+        let mut folders = self.read().folders.clone();
+        let result = edit(&mut folders)?;
+        write_json(&self.root.join("folders.json"), &folders)?;
+        self.write().folders = folders;
+        Ok(result)
+    }
+
+    pub fn create_folder(&self, name: String) -> Result<Folder> {
+        self.edit_folders(|folders| {
+            let folder = Folder {
+                id: Uuid::new_v4(),
+                name,
+                created_at: now(),
+            };
+            folders.push(folder.clone());
+            Ok(folder)
+        })
+    }
+
+    pub fn rename_folder(&self, id: Uuid, name: String) -> Result<Folder> {
+        self.edit_folders(|folders| {
+            let folder = folders
+                .iter_mut()
+                .find(|folder| folder.id == id)
+                .ok_or_else(|| AppError::not_found("That folder no longer exists."))?;
+            folder.name = name;
+            Ok(folder.clone())
+        })
+    }
+
+    /// Deletes the folder only. Its photos go back to Photos.
+    pub fn delete_folder(&self, id: Uuid) -> Result<()> {
+        self.edit_folders(|folders| {
+            folders.retain(|folder| folder.id != id);
+            Ok(())
+        })?;
+        let inside: Vec<Uuid> = self
+            .read()
+            .photos
+            .values()
+            .filter(|photo| photo.folder_id == Some(id))
+            .map(|photo| photo.id)
+            .collect();
+        self.edit_photos(inside, |photo| photo.folder_id = None)?;
+        Ok(())
     }
 
     pub fn settings(&self) -> Settings {
@@ -638,7 +706,12 @@ impl Store {
 
     /// Every file worth keeping, with its name inside the data folder.
     pub fn files_to_back_up(&self) -> Vec<(PathBuf, String)> {
-        let mut names: Vec<String> = ["albums.json", "people.json", "settings.json"]
+        let mut names: Vec<String> = [
+            "albums.json",
+            "folders.json",
+            "people.json",
+            "settings.json",
+        ]
             .map(String::from)
             .into();
         for id in self.read().photos.keys() {

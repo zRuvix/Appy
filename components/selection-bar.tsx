@@ -7,6 +7,8 @@ import {
   Download,
   Eye,
   EyeSlash,
+  FolderMove,
+  FolderRemove,
   GalleryRemove,
   Heart,
   Trash,
@@ -20,6 +22,7 @@ import { changePhotos, deletePhotos, trashPhotos } from "@/lib/library-store";
 import { showToast } from "@/lib/toasts";
 import type { Photo } from "@/lib/types";
 import { AlbumPicker } from "./album-picker";
+import { FolderPicker } from "./folder-picker";
 import type { GalleryMode } from "./gallery";
 import { ConfirmModal } from "./modal";
 
@@ -52,16 +55,18 @@ export function SelectionBar({
   selected,
   mode,
   albumId,
+  folderId,
   onRemove,
   onClear,
 }: {
   selected: Photo[];
   mode: GalleryMode;
   albumId?: string;
+  folderId?: string;
   onRemove?: (ids: string[]) => void;
   onClear: () => void;
 }) {
-  const [dialog, setDialog] = useState<"album" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"album" | "folder" | "delete" | null>(null);
   const ids = selected.map((photo) => photo.id);
   const allFavorite = selected.every((photo) => photo.favorite);
 
@@ -173,6 +178,26 @@ export function SelectionBar({
               <Download {...icon} />
             </BarButton>
             <BarButton
+              label="Move to folder"
+              onClick={() => setDialog("folder")}
+            >
+              <FolderMove {...icon} />
+            </BarButton>
+            {mode === "folder" && (
+              <BarButton
+                label="Move back to Photos"
+                onClick={() =>
+                  run(async () => {
+                    if (await changePhotos(ids, { folderId: null })) {
+                      showToast("Moved back to Photos");
+                    }
+                  })
+                }
+              >
+                <FolderRemove {...icon} />
+              </BarButton>
+            )}
+            <BarButton
               label="Move to Hidden"
               onClick={() => run(() => void hidePhotos(ids))}
             >
@@ -192,6 +217,14 @@ export function SelectionBar({
         <AlbumPicker
           photoIds={ids}
           onAdded={onClear}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "folder" && (
+        <FolderPicker
+          photoIds={ids}
+          currentId={folderId}
+          onMoved={onClear}
           onClose={() => setDialog(null)}
         />
       )}

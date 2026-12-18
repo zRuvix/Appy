@@ -173,14 +173,15 @@ const tool =
 function Menu({ onPick }: { onPick: () => void }) {
   const pathname = usePathname();
   const pages = usePages();
-  const { photos, albums } = useStore(library);
+  const { photos, albums, folders } = useStore(library);
   const people = usePeople().filter(({ person }) => !person.hidden).length;
   const progress = totalProgress(useStore(uploads));
 
   const kept = photos.filter((photo) => !photo.trashedAt);
   const counts: Record<string, string | number> = {
-    "/": kept.length,
+    "/": kept.filter((photo) => !photo.folderId).length,
     "/albums": albums.length,
+    "/folders": folders.length,
     "/people": people,
     "/upload": progress === null ? "" : `${Math.round(progress * 100)}%`,
     "/favorites": kept.filter((photo) => photo.favorite).length,

@@ -210,13 +210,21 @@ function DropTarget() {
       event.preventDefault();
       depth = 0;
       setDragging(false);
-      // The upload page keeps its chosen album in the address.
-      const onUploadPage = window.location.pathname === "/upload";
-      const albumId = onUploadPage
-        ? new URLSearchParams(window.location.search).get("album")
-        : null;
-      addUploads(event.dataTransfer!.files, albumId);
-      if (!onUploadPage) router.push("/upload");
+      // The upload page keeps its chosen album or folder in the address.
+      // Photos dropped on an open folder go straight into it.
+      const { pathname, search } = window.location;
+      const query = new URLSearchParams(search);
+      const onUploadPage = pathname === "/upload";
+      const inFolder = pathname.startsWith("/folders/view");
+      addUploads(event.dataTransfer!.files, {
+        albumId: onUploadPage ? query.get("album") : null,
+        folderId: onUploadPage
+          ? query.get("folder")
+          : inFolder
+            ? query.get("id")
+            : null,
+      });
+      if (!onUploadPage && !inFolder) router.push("/upload");
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);

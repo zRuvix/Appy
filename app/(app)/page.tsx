@@ -45,7 +45,12 @@ function matches(photo: Photo, people: string, words: string[]) {
 }
 
 export default function PhotosPage() {
-  const { photos, settings } = useStore(library);
+  const { photos: everything, settings } = useStore(library);
+  // Photos in folders live only there.
+  const photos = useMemo(
+    () => everything.filter((photo) => !photo.folderId),
+    [everything],
+  );
   const names = useNamesByPhoto();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind>("all");
@@ -155,6 +160,11 @@ export default function PhotosPage() {
             <EmptyState
               title={kind === "video" ? "No videos yet" : "No photos yet"}
               text="Choose All to see everything in your library."
+            />
+          ) : everything.some((photo) => !photo.trashedAt) ? (
+            <EmptyState
+              title="Everything is in folders"
+              text="Photos in folders stay out of Photos. Open Folders to see them."
             />
           ) : (
             <EmptyState

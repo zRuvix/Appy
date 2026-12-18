@@ -8,10 +8,14 @@ import { createStore } from "./store";
 import { showToast } from "./toasts";
 import { MAX_FILE_BYTES, type Photo } from "./types";
 
+/** Where new uploads go. A folder keeps them out of Photos. */
+export type UploadTarget = { albumId?: string | null; folderId?: string | null };
+
 export type Upload = {
   id: number;
   file: File;
   albumId: string | null;
+  folderId: string | null;
   status:
     | "waiting"
     | "preparing"
@@ -94,7 +98,10 @@ function withType(file: File) {
     : file;
 }
 
-export function addUploads(files: Iterable<File>, albumId: string | null) {
+export function addUploads(
+  files: Iterable<File>,
+  { albumId = null, folderId = null }: UploadTarget = {},
+) {
   const all = [...files].map(withType);
   const accepted = all.filter((file) => /^(image|video)\//.test(file.type));
   if (accepted.length < all.length) {
@@ -113,6 +120,7 @@ export function addUploads(files: Iterable<File>, albumId: string | null) {
         id: nextId++,
         file,
         albumId,
+        folderId,
         status: problem ? "failed" : "waiting",
         error: problem,
         progress: 0,
@@ -153,12 +161,12 @@ export function cancelUploads(id?: number) {
     {
       label: "Undo",
       run: () => {
-        for (const albumId of new Set(gone.map((item) => item.albumId))) {
+        const target = (item: Upload) => `${item.albumId}|${item.folderId}`;
+        for (const key of new Set(gone.map(target))) {
+          const group = gone.filter((item) => target(item) === key);
           addUploads(
-            gone
-              .filter((item) => item.albumId === albumId)
-              .map((item) => item.file),
-            albumId,
+            group.map((item) => item.file),
+            group[0],
           );
         }
       },
@@ -222,7 +230,7 @@ function checkInTime(images: Blob[]): Promise<QuickResult | null> {
   ]);
 }
 
-async function run({ id, file, albumId }: Upload) {
+async function run({ id, file, albumId, folderId }: Upload) {
   let photoId: string | undefined;
   let fingerprint: string | undefined;
   const cancel = new AbortController();
@@ -313,6 +321,7 @@ async function run({ id, file, albumId }: Upload) {
       nudity: checked?.nudity,
       nudityDoubt: checked?.nudityDoubt,
       albumIds: albumId ? [albumId] : [],
+      folderId: folderId ?? undefined,
       details,
     });
     if (photo.kind === "image" && photo.hasThumb && copies.size < MOST_COPIES) {

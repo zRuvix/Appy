@@ -42,6 +42,9 @@ pub struct Photo {
     /// Kept out of the library, and only shown after the Hidden PIN.
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden: bool,
+    /// The folder it lives in. Photos in a folder are kept out of Photos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<Uuid>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -86,6 +89,9 @@ pub struct PhotoChange {
     pub add_album: Option<Uuid>,
     pub remove_album: Option<Uuid>,
     pub hidden: Option<bool>,
+    /// Missing leaves it where it is, and null takes it out of its folder.
+    #[serde(deserialize_with = "present")]
+    pub folder_id: Option<Option<Uuid>>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -95,6 +101,9 @@ pub struct Album {
     pub name: String,
     pub created_at: String,
 }
+
+/// A folder has a name like an album, but its photos live only inside it.
+pub type Folder = Album;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -277,6 +286,7 @@ pub struct Space {
 pub struct Library {
     pub photos: Vec<Photo>,
     pub albums: Vec<Album>,
+    pub folders: Vec<Folder>,
     pub settings: Settings,
     pub space: Option<Space>,
 }
@@ -368,5 +378,16 @@ mod tests {
     fn old_settings_files_still_work() {
         let settings: Settings = serde_json::from_str(r#"{"blurNudity":false}"#).unwrap();
         assert!(!settings.blur_nudity && settings.trash_days == 30);
+    }
+
+    #[test]
+    fn a_photo_change_can_leave_its_folder() {
+        let id = Uuid::new_v4();
+        let into: PhotoChange = serde_json::from_value(json!({ "folderId": id })).unwrap();
+        let out: PhotoChange = serde_json::from_value(json!({ "folderId": null })).unwrap();
+        let other: PhotoChange = serde_json::from_value(json!({ "favorite": true })).unwrap();
+        assert_eq!(into.folder_id, Some(Some(id)));
+        assert_eq!(out.folder_id, Some(None));
+        assert_eq!(other.folder_id, None);
     }
 }

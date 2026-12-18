@@ -40,6 +40,8 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/files/{id}/{variant}", get(files::send))
         .route("/albums", post(create_album))
         .route("/albums/{id}", patch(rename_album).delete(delete_album))
+        .route("/folders", post(create_folder))
+        .route("/folders/{id}", patch(rename_folder).delete(delete_folder))
         .route("/settings", patch(change_settings))
         .route("/nudity", post(save_nudity))
         .route(
@@ -297,7 +299,7 @@ async fn save_nudity(
     Ok(done())
 }
 
-// ---- Albums and settings ----
+// ---- Albums, folders and settings ----
 
 #[derive(Deserialize)]
 struct Name {
@@ -325,6 +327,30 @@ async fn rename_album(
 
 async fn delete_album(State(app): AppState, Path(id): Path<Uuid>) -> Result<Response> {
     with_store(&app, move |store| store.delete_album(id)).await?;
+    Ok(done())
+}
+
+async fn create_folder(
+    State(app): AppState,
+    Body(Name { name }): Body<Name>,
+) -> Result<(StatusCode, Json<Folder>)> {
+    let name = album_name(&name)?;
+    let folder = with_store(&app, move |store| store.create_folder(name)).await?;
+    Ok((StatusCode::CREATED, Json(folder)))
+}
+
+async fn rename_folder(
+    State(app): AppState,
+    Path(id): Path<Uuid>,
+    Body(Name { name }): Body<Name>,
+) -> Result<Json<Folder>> {
+    let name = album_name(&name)?;
+    let folder = with_store(&app, move |store| store.rename_folder(id, name)).await?;
+    Ok(Json(folder))
+}
+
+async fn delete_folder(State(app): AppState, Path(id): Path<Uuid>) -> Result<Response> {
+    with_store(&app, move |store| store.delete_folder(id)).await?;
     Ok(done())
 }
 

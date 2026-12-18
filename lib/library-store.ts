@@ -4,6 +4,7 @@ import { showToast } from "./toasts";
 import {
   DEFAULT_SETTINGS,
   type Album,
+  type Folder,
   type Library,
   type NudityResult,
   type Photo,
@@ -20,6 +21,7 @@ export const library = createStore<LibraryState>({
   status: "loading",
   photos: [],
   albums: [],
+  folders: [],
   settings: DEFAULT_SETTINGS,
   space: null,
 });
@@ -112,6 +114,10 @@ function applyChange(photo: Photo, change: PhotoChange): Photo {
     favorite: change.favorite ?? photo.favorite,
     caption: change.caption ?? photo.caption,
     blur: change.blur ?? photo.blur,
+    folderId:
+      change.folderId === undefined
+        ? photo.folderId
+        : (change.folderId ?? undefined),
     trashedAt:
       change.trashed === undefined
         ? photo.trashedAt
@@ -195,6 +201,43 @@ export async function deleteAlbum(id: string) {
   library.set((state) => ({
     ...state,
     albums: state.albums.filter((album) => album.id !== id),
+  }));
+}
+
+const byName = (a: Folder, b: Folder) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
+export async function createFolder(name: string) {
+  const folder = await request<Folder>("/api/folders", "POST", { name });
+  changesMade += 1;
+  library.set((state) => ({
+    ...state,
+    folders: [...state.folders, folder].sort(byName),
+  }));
+  return folder;
+}
+
+export async function renameFolder(id: string, name: string) {
+  const folder = await request<Folder>(`/api/folders/${id}`, "PATCH", { name });
+  changesMade += 1;
+  library.set((state) => ({
+    ...state,
+    folders: state.folders
+      .map((item) => (item.id === id ? folder : item))
+      .sort(byName),
+  }));
+}
+
+/** Deletes the folder only. Its photos go back to Photos. */
+export async function deleteFolder(id: string) {
+  await request(`/api/folders/${id}`, "DELETE");
+  changesMade += 1;
+  library.set((state) => ({
+    ...state,
+    folders: state.folders.filter((folder) => folder.id !== id),
+    photos: state.photos.map((photo) =>
+      photo.folderId === id ? { ...photo, folderId: undefined } : photo,
+    ),
   }));
 }
 
