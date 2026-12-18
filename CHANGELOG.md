@@ -3,7 +3,7 @@
 What changed in each release of Appy. Versions follow the `version` in
 `package.json`, which the app and the server share.
 
-## Unreleased
+## 0.7.0
 
 ### Added
 
