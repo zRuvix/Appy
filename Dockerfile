@@ -5,7 +5,7 @@
 # deploy/Dockerfile.
 
 # The app's pages, as plain files. They are the same on every processor.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS pages
+FROM --platform=$BUILDPLATFORM node:25-alpine AS pages
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
